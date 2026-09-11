@@ -90,7 +90,7 @@ export default function Clientes() {
     if (error) {
       console.error("Erro ao buscar clientes:", error);
 
-      const { data: allData, error: allError } = await supabase
+      const { data: allData} = await supabase
         .from("clientes")
         .select("*");
 
