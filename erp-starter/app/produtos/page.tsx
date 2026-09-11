@@ -1,8 +1,6 @@
-"use client"
+"use client";
 
-import { 
-  Button, 
-} from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -25,23 +23,21 @@ import {
   SelectValue,
   SelectContent,
 } from "@/components/ui/select";
-import { 
-  Input,
-} from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 
 export default function Home() {
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
 
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [preco, setPreco] = useState("");
   const [unidade, setUnidade] = useState("");
-  const [empresa_id] = useState ("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
+  const [empresa_id] = useState("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -57,17 +53,15 @@ export default function Home() {
       return;
     }
 
-    const { error } = await supabase
-      .from("itens")
-      .insert([
-        {
-          nome: nome,
-          descricao: descricao,
-          preco: precoFormatado,
-          unidade: unidade,
-          empresa_id: empresa_id,
-        },
-      ]);
+    const { error } = await supabase.from("itens").insert([
+      {
+        nome: nome,
+        descricao: descricao,
+        preco: precoFormatado,
+        unidade: unidade,
+        empresa_id: empresa_id,
+      },
+    ]);
 
     setLoading(false);
 
@@ -75,7 +69,7 @@ export default function Home() {
       alert("Erro ao cadastrar produto: " + error.message);
     } else {
       alert("Produto cadastrado com sucesso!");
-      
+
       setNome("");
       setDescricao("");
       setPreco("");
@@ -92,9 +86,13 @@ export default function Home() {
           <div>
             {/* Controlamos a abertura do Dialog pelo estado 'open' */}
             <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger render={<Button variant="outline" className="w-full">
-                  Adicionar Produto</Button>}>
-              </DialogTrigger>
+              <DialogTrigger
+                render={
+                  <Button variant="outline" className="w-full">
+                    Adicionar Produto
+                  </Button>
+                }
+              ></DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <FieldTitle>Adicionar Produto</FieldTitle>
@@ -120,7 +118,7 @@ export default function Home() {
                         />
                       </FieldLabel>
                     </Field>
-                    
+
                     <Field>
                       <FieldLabel htmlFor="descricao" className="grid gap-2">
                         Descrição
@@ -134,7 +132,7 @@ export default function Home() {
                         />
                       </FieldLabel>
                     </Field>
-                    
+
                     <Field>
                       <FieldLabel htmlFor="preco" className="grid gap-2">
                         Preço
@@ -149,11 +147,14 @@ export default function Home() {
                         />
                       </FieldLabel>
                     </Field>
-                    
+
                     <Field>
                       <FieldLabel htmlFor="unidade" className="grid gap-2">
                         Unidade de Medida
-                        <Select value={unidade} onValueChange={(value) => setUnidade(value || "")}>
+                        <Select
+                          value={unidade}
+                          onValueChange={(value) => setUnidade(value || "")}
+                        >
                           <SelectTrigger className="w-full">
                             <SelectValue placeholder="Selecione a unidade de medida" />
                           </SelectTrigger>
@@ -169,7 +170,7 @@ export default function Home() {
                       </FieldLabel>
                     </Field>
                   </FieldGroup>
-                  
+
                   <DialogFooter className="mt-4">
                     {/* Botão de submit dentro do formulário dispara o handleCadastrarProduto */}
                     <Button type="submit" disabled={loading}>
@@ -182,7 +183,7 @@ export default function Home() {
           </div>
         </div>
       </header>
-      
+
       {/*Lista de produtos cadastrados no sistema*/}
       <div className="p-4">
         <h1 className="text-xl font-bold">Produtos</h1>
