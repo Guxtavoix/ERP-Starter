@@ -41,7 +41,7 @@ export default function Home() {
   const [descricao, setDescricao] = useState("");
   const [preco, setPreco] = useState("");
   const [unidade, setUnidade] = useState("");
-  const [empresa_id, setEmpresa] = useState ("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
+  const [empresa_id] = useState ("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
 
