@@ -1,4 +1,8 @@
-import { Button } from "@/components/ui/button";
+"use client"
+
+import { 
+  Button, 
+} from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,25 +25,76 @@ import {
   SelectValue,
   SelectContent,
 } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
+import { 
+  Input,
+} from "@/components/ui/input";
+import { useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
 
 export default function Home() {
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+
+  const [nome, setNome] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [preco, setPreco] = useState("");
+  const [unidade, setUnidade] = useState("");
+  const [empresa_id, setEmpresa] = useState ("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  async function handleCadastrarProduto(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+
+    const precoFormatado = parseFloat(preco.replace(",", "."));
+
+    if (isNaN(precoFormatado)) {
+      alert("Por favor, insira um preço válido.");
+      setLoading(false);
+      return;
+    }
+
+    const { error } = await supabase
+      .from("itens")
+      .insert([
+        {
+          nome: nome,
+          descricao: descricao,
+          preco: precoFormatado,
+          unidade: unidade,
+          empresa_id: empresa_id,
+        },
+      ]);
+
+    setLoading(false);
+
+    if (error) {
+      alert("Erro ao cadastrar produto: " + error.message);
+    } else {
+      alert("Produto cadastrado com sucesso!");
+      
+      setNome("");
+      setDescricao("");
+      setPreco("");
+      setUnidade("");
+      setOpen(false);
+    }
+  }
+
   return (
     <>
-    {/*Header secundário da página com botoes referentes a página*/}
+      {/*Header secundário da página com botões referentes à página*/}
       <header className="bg-zinc-900 text-white shadow-md">
         <div className="flex justify-between p-4 items-center">
           <div>
-            {" "}
-            {/*Botão de adicionar produto abre o Dialog para cadastro*/}
-            <Dialog>
-              <DialogTrigger
-                render={
-                  <Button variant="outline" className="w-full">
-                    Adicionar Produto
-                  </Button>
-                }
-              ></DialogTrigger>
+            {/* Controlamos a abertura do Dialog pelo estado 'open' */}
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger render={<Button variant="outline" className="w-full">
+                  Adicionar Produto</Button>}>
+              </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <FieldTitle>Adicionar Produto</FieldTitle>
@@ -47,71 +102,90 @@ export default function Home() {
                     Adicione um novo produto ao seu catálogo.
                   </FieldDescription>
                 </DialogHeader>
-                <FieldGroup>
-                  <Field className="grid gap-2">
-                    <FieldLabel htmlFor="name" className="grid gap-2">
-                      Nome
-                      <Input
-                        id="name"
-                        type="text"
-                        className="col-span-3"
-                        placeholder="Coxinha"
-                      />
-                    </FieldLabel>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="description" className="grid gap-2">
-                      Descrição
-                      <Input
-                        id="description"
-                        type="text"
-                        className="col-span-3"
-                        placeholder="Deliciosa coxinha de frango"
-                      />
-                    </FieldLabel>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="price" className="grid gap-2">
-                      Preço
-                      <Input
-                        id="price"
-                        type="float"
-                        step="0,01"
-                        className="col-span-3"
-                        placeholder="0,00"
-                      />
-                    </FieldLabel>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="price" className="grid gap-2">
-                      Unidade de Medida
-                      <Select id="unit">
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Selecione a unidade de medida" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="UN">Unidade</SelectItem>
-                            <SelectItem value="KG">Quilo</SelectItem>
-                            <SelectItem value="LT">Litro</SelectItem>
-                            <SelectItem value="CX">Caixa</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </FieldLabel>
-                  </Field>
-                </FieldGroup>
-                <DialogFooter>
-                  <Button type="submit">Adicionar</Button>
-                </DialogFooter>
+
+                {/* Envolvemos os campos em um formulário HTML padrão */}
+                <form onSubmit={handleCadastrarProduto}>
+                  <FieldGroup>
+                    <Field className="grid gap-2">
+                      <FieldLabel htmlFor="nome" className="grid gap-2">
+                        Nome
+                        <Input
+                          id="nome"
+                          type="text"
+                          className="col-span-3"
+                          placeholder="Coxinha"
+                          value={nome}
+                          onChange={(e) => setNome(e.target.value)}
+                          required
+                        />
+                      </FieldLabel>
+                    </Field>
+                    
+                    <Field>
+                      <FieldLabel htmlFor="descricao" className="grid gap-2">
+                        Descrição
+                        <Input
+                          id="descricao"
+                          type="text"
+                          className="col-span-3"
+                          placeholder="Deliciosa coxinha de frango"
+                          value={descricao}
+                          onChange={(e) => setDescricao(e.target.value)}
+                        />
+                      </FieldLabel>
+                    </Field>
+                    
+                    <Field>
+                      <FieldLabel htmlFor="preco" className="grid gap-2">
+                        Preço
+                        <Input
+                          id="preco"
+                          type="text" // Alterado para text para aceitar a vírgula do replace do brasileiro
+                          className="col-span-3"
+                          placeholder="0,00"
+                          value={preco}
+                          onChange={(e) => setPreco(e.target.value)}
+                          required
+                        />
+                      </FieldLabel>
+                    </Field>
+                    
+                    <Field>
+                      <FieldLabel htmlFor="unidade" className="grid gap-2">
+                        Unidade de Medida
+                        <Select value={unidade} onValueChange={(value) => setUnidade(value || "")}>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Selecione a unidade de medida" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="UN">Unidade</SelectItem>
+                              <SelectItem value="KG">Quilo</SelectItem>
+                              <SelectItem value="LT">Litro</SelectItem>
+                              <SelectItem value="CX">Caixa</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FieldLabel>
+                    </Field>
+                  </FieldGroup>
+                  
+                  <DialogFooter className="mt-4">
+                    {/* Botão de submit dentro do formulário dispara o handleCadastrarProduto */}
+                    <Button type="submit" disabled={loading}>
+                      {loading ? "Adicionando..." : "Adicionar"}
+                    </Button>
+                  </DialogFooter>
+                </form>
               </DialogContent>
             </Dialog>
           </div>
         </div>
       </header>
+      
       {/*Lista de produtos cadastrados no sistema*/}
-      <div>
-        <h1>Produtos</h1>
+      <div className="p-4">
+        <h1 className="text-xl font-bold">Produtos</h1>
       </div>
     </>
   );
