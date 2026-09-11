@@ -1,5 +1,17 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable react-hooks/set-state-in-effect */
+/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,15 +36,24 @@ import {
   SelectContent,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { Filter } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 export default function Home() {
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
-
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [preco, setPreco] = useState("");
@@ -40,6 +61,40 @@ export default function Home() {
   const [empresa_id] = useState("bed099fe-212d-4660-97ff-e40c2d5b9ff0");
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [ativo, setAtivo] = useState("TRUE");
+  const [produtos, setProdutos] = useState<any[]>([]);
+  const [carregandoProdutos, setCarregandoProdutos] = useState(true);
+  const [filtroAtivo, setFiltroAtivo] = useState("todos");
+
+  // Função para buscar produtos do Supabase
+  async function fetchProdutos() {
+    setCarregandoProdutos(true);
+    const { data, error } = await supabase
+      .from("itens")
+      .select("*")
+      .eq("empresa_id", empresa_id);
+
+    if (error) {
+      console.error("Erro ao buscar produtos:", error);
+    } else {
+      setProdutos(data || []);
+    }
+    setCarregandoProdutos(false);
+  }
+
+  // Função para filtrar produtos baseado no status ativo
+  function getProdutosFiltrados() {
+    if (filtroAtivo === "todos") {
+      return produtos;
+    }
+    const apenasAtivos = filtroAtivo === "sim";
+    return produtos.filter((produto) => produto.ativo === apenasAtivos);
+  }
+
+  // useEffect executa quando o componente monta
+  useEffect(() => {
+    fetchProdutos();
+  }, []);
 
   async function handleCadastrarProduto(e: React.FormEvent) {
     e.preventDefault();
@@ -60,6 +115,7 @@ export default function Home() {
         preco: precoFormatado,
         unidade: unidade,
         empresa_id: empresa_id,
+        ativo: ativo,
       },
     ]);
 
@@ -74,7 +130,11 @@ export default function Home() {
       setDescricao("");
       setPreco("");
       setUnidade("");
+      setAtivo("");
       setOpen(false);
+
+      // Busca novamente a lista de produtos após cadastrar
+      await fetchProdutos();
     }
   }
 
@@ -83,15 +143,12 @@ export default function Home() {
       {/*Header secundário da página com botões referentes à página*/}
       <header className="bg-zinc-900 text-white shadow-md">
         <div className="flex justify-between p-4 items-center">
+          {/*Botão de Cadastrar Produto*/}
+
           <div>
-            {/* Controlamos a abertura do Dialog pelo estado 'open' */}
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger
-                render={
-                  <Button variant="outline" className="w-full">
-                    Adicionar Produto
-                  </Button>
-                }
+                render={<Button className="w-full">Adicionar Produto</Button>}
               ></DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -100,8 +157,6 @@ export default function Home() {
                     Adicione um novo produto ao seu catálogo.
                   </FieldDescription>
                 </DialogHeader>
-
-                {/* Envolvemos os campos em um formulário HTML padrão */}
                 <form onSubmit={handleCadastrarProduto}>
                   <FieldGroup>
                     <Field className="grid gap-2">
@@ -138,7 +193,7 @@ export default function Home() {
                         Preço
                         <Input
                           id="preco"
-                          type="text" // Alterado para text para aceitar a vírgula do replace do brasileiro
+                          type="text"
                           className="col-span-3"
                           placeholder="0,00"
                           value={preco}
@@ -181,12 +236,83 @@ export default function Home() {
               </DialogContent>
             </Dialog>
           </div>
+          {/*Botão de filtro*/}
+          <div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button>
+                    <Filter className="h-4 w-4" />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent>
+                <DropdownMenuRadioGroup
+                  value={filtroAtivo}
+                  onValueChange={setFiltroAtivo}
+                >
+                  <DropdownMenuLabel>Filtrar por Status</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioItem value="todos">
+                    Todos
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="sim">
+                    Ativos
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="nao">
+                    Inativos
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
 
       {/*Lista de produtos cadastrados no sistema*/}
-      <div className="p-4">
-        <h1 className="text-xl font-bold">Produtos</h1>
+      <div>
+        <div className="p-4">
+          <h1 className="text-xl font-bold justify-center flex">Produtos</h1>
+        </div>
+        <div>
+          <Table>
+            <TableCaption>Lista de Produtos cadastrados.</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Descrição</TableHead>
+                <TableHead>Preço</TableHead>
+                <TableHead>Unidade</TableHead>
+                <TableHead>Ativo</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {carregandoProdutos ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    Carregando produtos...
+                  </TableCell>
+                </TableRow>
+              ) : produtos.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    Nenhum produto cadastrado
+                  </TableCell>
+                </TableRow>
+              ) : (
+                getProdutosFiltrados().map((produto) => (
+                  <TableRow key={produto.id}>
+                    <TableCell>{produto.nome}</TableCell>
+                    <TableCell>{produto.descricao}</TableCell>
+                    <TableCell>{produto.preco}</TableCell>
+                    <TableCell>{produto.unidade}</TableCell>
+                    <TableCell>{produto.ativo ? "Sim" : "Não"}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     </>
   );
