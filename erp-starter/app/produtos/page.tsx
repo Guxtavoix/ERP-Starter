@@ -141,14 +141,14 @@ export default function Home() {
   return (
     <>
       {/*Header secundário da página com botões referentes à página*/}
-      <header className="bg-zinc-900 text-white shadow-md">
+      <header className="text-white">
         <div className="flex justify-between p-4 items-center">
           {/*Botão de Cadastrar Produto*/}
 
           <div>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger
-                render={<Button className="w-full">Adicionar Produto</Button>}
+                render={<Button className="w-full bg-black">Adicionar Produto</Button>}
               ></DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -241,7 +241,7 @@ export default function Home() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button>
+                  <Button className="w-full bg-black">
                     <Filter className="h-4 w-4" />
                   </Button>
                 }

@@ -121,9 +121,22 @@
   * {
     @apply border-border outline-ring/50;
   }
+  
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background: #ADA996; 
+    background: -webkit-linear-gradient(to top, #EAEAEA, #DBDBDB, #F2F2F2, #ADA996);
+    background: linear-gradient(to top, #EAEAEA, #DBDBDB, #F2F2F2, #ADA996);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
   }
+
+  .dark body {
+    background-image: linear-gradient(to bottom, #152331, #000000);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
   html {
     @apply font-sans;
   }

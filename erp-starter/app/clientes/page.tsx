@@ -174,7 +174,7 @@ export default function Clientes() {
   return (
     <>
       {/*Header secundário da página com botões referentes à página*/}
-      <header className="bg-zinc-900 text-white shadow-md">
+      <header className="text-white">
         <div className="flex justify-between p-4 items-center">
           {/*Header secundário da página com botões referentes à página*/}
 
@@ -182,7 +182,7 @@ export default function Clientes() {
           <div>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger
-                render={<Button className="w-full">Adicionar Cliente</Button>}
+                render={<Button className="w-full bg-black">Adicionar Cliente</Button>}
               ></DialogTrigger>
               <DialogContent className="max-h-96 overflow-y-auto">
                 <DialogHeader>
@@ -489,7 +489,7 @@ export default function Clientes() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button>
+                  <Button className="w-full bg-black">
                     <Filter className="h-4 w-4" />
                   </Button>
                 }

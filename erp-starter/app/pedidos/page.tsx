@@ -244,14 +244,14 @@ export default function Pedidos() {
 
   return (
     <>
-      <header className="bg-zinc-900 text-white shadow-md">
+      <header className="text-white">
         <div className="flex items-center justify-between gap-4 p-4">
           <div>
             <h1 className="text-xl font-bold">Pedidos</h1>
             <p className="text-sm text-zinc-300">Selecione um pedido para visualizar seus produtos.</p>
           </div>
           <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-            <DialogTrigger render={<Button>Adicionar Pedido</Button>} />
+            <DialogTrigger render={<Button className="bg-black">Adicionar Pedido</Button>} />
             <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <FieldTitle>Adicionar Pedido</FieldTitle>
