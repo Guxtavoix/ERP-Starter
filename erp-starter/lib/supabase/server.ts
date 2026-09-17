@@ -1,7 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-// Cliente do Supabase pro lado do servidor, lendo a sessão dos cookies
 export async function createClient() {
   const cookieStore = await cookies();
 
@@ -14,9 +13,16 @@ export async function createClient() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          );
+          try {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              const sessionOptions = { ...options };
+              delete sessionOptions.maxAge;
+              delete sessionOptions.expires;
+
+              cookieStore.set(name, value, sessionOptions);
+            });
+          } catch {
+          }
         },
       },
     }
