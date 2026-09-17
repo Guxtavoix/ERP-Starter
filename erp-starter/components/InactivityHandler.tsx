@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createClient } from "@/lib/supabase/client"; // Ajuste o caminho do seu client.ts
+import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 interface InactivityHandlerProps {
@@ -15,10 +15,9 @@ export function InactivityHandler({ timeoutInMinutes = 15 }: InactivityHandlerPr
   useEffect(() => {
     let timer: NodeJS.Timeout;
 
+    // 1. Lógica de Inatividade por tempo
     const resetTimer = () => {
       clearTimeout(timer);
-      
-      // Define o tempo para deslogar (minutos * 60s * 1000ms)
       timer = setTimeout(async () => {
         await supabase.auth.signOut();
         router.push("/login");
@@ -26,23 +25,25 @@ export function InactivityHandler({ timeoutInMinutes = 15 }: InactivityHandlerPr
       }, timeoutInMinutes * 60 * 1000);
     };
 
-    // Eventos do usuário para detectar atividade
     const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
-
-    events.forEach((event) => {
-      window.addEventListener(event, resetTimer);
-    });
-
-    // Inicia o timer na montagem do componente
+    events.forEach((event) => window.addEventListener(event, resetTimer));
     resetTimer();
+
+    // 2. BURLAR O CHROME: Limpa a sessão ao fechar a aba/janela
+    const handleUnload = () => {
+      // Dispara a limpeza imediata usando a API beacon/fetch do navegador
+      // sem esperar a promessa assíncrona resolver (já que a janela vai fechar)
+      navigator.sendBeacon("/api/auth/clear-session");
+    };
+
+    window.addEventListener("pagehide", handleUnload);
 
     return () => {
       clearTimeout(timer);
-      events.forEach((event) => {
-        window.removeEventListener(event, resetTimer);
-      });
+      events.forEach((event) => window.removeEventListener(event, resetTimer));
+      window.removeEventListener("pagehide", handleUnload);
     };
   }, [supabase, router, timeoutInMinutes]);
 
-  return null; // Componente apenas lógico, não renderiza HTML
+  return null;
 }
