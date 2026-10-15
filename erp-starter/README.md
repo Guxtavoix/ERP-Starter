@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ERP Starter
 
-## Getting Started
+ERP simples para pequenas empresas: **clientes**, **produtos** e **pedidos**, com painel inicial de vendas.
 
-First, run the development server:
+Stack: Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · shadcn/ui (Base UI) · Supabase (Auth + Postgres).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Como rodar
+
+1. Instale as dependências:
+
+   ```bash
+   npm install
+   ```
+
+2. Crie `.env.local` a partir do exemplo e preencha com os dados do seu projeto Supabase
+   (Project Settings → API):
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Rode em desenvolvimento e acesse http://localhost:3000:
+
+   ```bash
+   npm run dev
+   ```
+
+## Banco de dados (Supabase)
+
+Tabelas principais (schema `public`):
+
+| Tabela         | Conteúdo                                                        |
+| -------------- | --------------------------------------------------------------- |
+| `empresas`     | Empresas que usam o sistema                                     |
+| `usuarios`     | Perfil de cada login (`auth.users`) com a empresa (`empresa_id`) |
+| `clientes`     | Clientes da empresa (PF/PJ, contato e endereço)                 |
+| `itens`        | Produtos (preço, unidade, NCM, ativo)                           |
+| `pedidos`      | Pedidos (cliente, status, totais, observações)                  |
+| `itens_pedido` | Produtos de cada pedido                                         |
+
+As migrations ficam em [`supabase/migrations`](supabase/migrations):
+
+- `20261015_01_base_app.sql`: RPC `criar_pedido` (grava pedido + itens numa transação) e coluna `pedidos.observacoes`.
+- `20261015_02_papeis_e_rls.sql`: cadeia de permissões e RLS por papel/empresa.
+
+## Permissões
+
+| Papel (`usuarios.role`) | Pode                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `admin_erp`             | Admin master: todas as empresas (troca a "empresa ativa" na sidebar) e todos os usuários |
+| `admin_empresa`         | Dados e usuários da própria empresa                                             |
+| `usuario_comum`         | Clientes, produtos e pedidos da própria empresa                                 |
+
+- O isolamento é garantido no banco (RLS), não só nas telas.
+- Logins são criados/alterados pela Edge Function [`gerenciar-usuarios`](supabase/functions/gerenciar-usuarios/index.ts),
+  que usa a service role no servidor. Desativar um usuário bloqueia o login no Supabase Auth.
+- Para publicar uma nova versão da função: `supabase functions deploy gerenciar-usuarios --no-verify-jwt`
+  (ela valida o token de quem chama por conta própria).
+
+## Estrutura
+
+```
+app/
+  (app)/          páginas autenticadas (layout com sidebar)
+  (app)/(empresa)/ páginas que exigem empresa ativa: início, clientes, produtos, pedidos
+  (app)/empresas/ e (app)/usuarios/  administração
+  login/          tela de login
+proxy.ts          protege as rotas (antigo middleware.ts no Next 16)
+components/       componentes do app + components/ui (shadcn)
+lib/              Supabase, sessão/papéis, formatação/máscaras, tipos, consultas de CEP/CNPJ
+supabase/         migrations e Edge Functions
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Sessão
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Os cookies de login são de sessão: fechar o navegador encerra o acesso.
+- Após 10 minutos sem interação o usuário é deslogado (`components/InactivityHandler.tsx`).

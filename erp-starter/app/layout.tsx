@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/header/header";
 import { ThemeProvider } from "@/components/theme-provider";
-import { InactivityHandler } from "@/components/InactivityHandler";
+import { Toaster } from "@/components/ui/sonner";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
+export const metadata: Metadata = {
+  title: { default: "ERP Starter", template: "%s · ERP Starter" },
+  description: "Gestão de clientes, produtos e pedidos.",
+};
 
 export default function RootLayout({
   children,
@@ -9,12 +17,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html suppressHydrationWarning>
-      <body className="min-h-full flex flex-col">
-        <InactivityHandler timeoutInMinutes={10} />
+    <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
+      <body className="min-h-dvh">
         <ThemeProvider>
-          <Header />
           {children}
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
