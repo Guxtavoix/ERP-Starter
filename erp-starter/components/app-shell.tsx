@@ -13,6 +13,7 @@ import {
   Monitor,
   Moon,
   Package,
+  Receipt,
   ShoppingCart,
   Sun,
   UserCog,
@@ -39,6 +40,7 @@ function navAdmin(papel: Papel): ItemNav[] {
   return [
     ...(podeGerenciarEmpresas(papel) ? [{ href: "/empresas", label: "Empresas", icon: Building2 }] : []),
     ...(podeGerenciarUsuarios(papel) ? [{ href: "/usuarios", label: "Usuários", icon: UserCog }] : []),
+    ...(podeGerenciarUsuarios(papel) ? [{ href: "/fiscal", label: "Fiscal · NF-e", icon: Receipt }] : []),
   ];
 }
 
