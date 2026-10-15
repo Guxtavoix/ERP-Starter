@@ -43,6 +43,7 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 - `20261015_01_base_app.sql`: RPC `criar_pedido` (grava pedido + itens numa transação) e coluna `pedidos.observacoes`.
 - `20261015_02_papeis_e_rls.sql`: cadeia de permissões e RLS por papel/empresa.
 - `20261015_03_entrega_finalizacao.sql`: data de entrega, RPC `finalizar_pedido` e cadastros restritos aos admins.
+- `20261015_04_fiscal_base.sql`: ambiente da NF-e, certificados, histórico de consultas à SEFAZ e bucket `certificados`.
 
 ## Permissões
 
@@ -57,6 +58,21 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
   que usa a service role no servidor. Desativar um usuário bloqueia o login no Supabase Auth.
 - Para publicar uma nova versão da função: `supabase functions deploy gerenciar-usuarios --no-verify-jwt`
   (ela valida o token de quem chama por conta própria).
+
+## Fiscal (NF-e) — integração própria com a SEFAZ
+
+Emissão sem intermediários: o sistema fala direto com os webservices da SEFAZ (NF-e 4.00). Começa pelo Paraná.
+
+- **Certificado A1** (`.pfx`/`.p12`) por empresa, enviado na tela Fiscal. Arquivo e senha são cifrados
+  (AES-256-GCM, `lib/fiscal/cripto.ts`) e guardados no bucket privado `certificados`; o banco só tem os metadados.
+- **TLS mútuo**: a SEFAZ exige o certificado da empresa e se identifica com certificado da ICP-Brasil.
+  A raiz ICP-Brasil v10 vem no projeto (`lib/fiscal/icp-brasil.ts`), sem desligar a verificação de TLS.
+- **Ambiente**: `empresas.ambiente_nfe` (2 = homologação, 1 = produção). Começa em homologação.
+- **Etapa 1 (pronta)**: consulta de status do serviço (`NFeStatusServico4`), com histórico em `sefaz_consultas`.
+- Próximas: montagem e assinatura do XML, autorização, DANFE em PDF, eventos (cancelamento, CC-e, inutilização).
+
+Variável obrigatória: `FISCAL_CHAVE_CRIPTOGRAFIA` (veja `.env.example`) — a mesma no local e na Vercel.
+As funções da Vercel rodam em São Paulo (`vercel.json`), perto da SEFAZ e do Supabase.
 
 ## Estrutura
 
