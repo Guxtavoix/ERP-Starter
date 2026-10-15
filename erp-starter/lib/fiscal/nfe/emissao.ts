@@ -254,13 +254,17 @@ export async function emitirNfePedido(
       .join(" "),
   };
 
+  // Responsável técnico: só entra se os 4 campos obrigatórios estiverem configurados
+  const rt = process.env;
   dados.responsavelTecnico =
-    process.env.RESP_TEC_CNPJ && process.env.RESP_TEC_EMAIL
+    rt.RESP_TEC_CNPJ && rt.RESP_TEC_CONTATO && rt.RESP_TEC_EMAIL && rt.RESP_TEC_FONE
       ? {
-          cnpj: process.env.RESP_TEC_CNPJ,
-          contato: process.env.RESP_TEC_CONTATO ?? "",
-          email: process.env.RESP_TEC_EMAIL,
-          fone: process.env.RESP_TEC_FONE ?? "",
+          cnpj: rt.RESP_TEC_CNPJ,
+          contato: rt.RESP_TEC_CONTATO,
+          email: rt.RESP_TEC_EMAIL,
+          fone: rt.RESP_TEC_FONE,
+          idCsrt: rt.RESP_TEC_ID_CSRT || null,
+          csrt: rt.RESP_TEC_CSRT || null,
         }
       : null;
 
