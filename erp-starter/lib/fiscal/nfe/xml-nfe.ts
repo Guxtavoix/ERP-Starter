@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { CODIGO_UF, type Ambiente } from "@/lib/fiscal/sefaz/webservices";
 import { gerarCodigoNumerico, montarChave } from "./chave";
 import { arredondar, dataHoraBrasilia, dec, grupo, somenteDigitos, tag, texto } from "./formato";
@@ -7,6 +8,11 @@ import { arredondar, dataHoraBrasilia, dec, grupo, somenteDigitos, tag, texto } 
 // ICMS por CSOSN e PIS/COFINS sem destaque.
 
 export const NS_NFE = "http://www.portalfiscal.inf.br/nfe";
+
+// hashCSRT = Base64(SHA-1(CSRT + chave de acesso)) — NT 2018.005
+export function hashCsrt(csrt: string, chave: string) {
+  return createHash("sha1").update(csrt + chave, "utf8").digest("base64");
+}
 
 export type Endereco = {
   logradouro: string;
@@ -61,7 +67,15 @@ export type DadosNfe = {
   pagamento: { forma: string; descricao?: string | null };
   informacoesComplementares?: string | null;
   // Responsável técnico pelo sistema emissor (exigido por algumas UFs)
-  responsavelTecnico?: { cnpj: string; contato: string; email: string; fone: string } | null;
+  responsavelTecnico?: {
+    cnpj: string;
+    contato: string;
+    email: string;
+    fone: string;
+    // CSRT: código fornecido pela SEFAZ ao desenvolvedor credenciado (sigiloso) e seu identificador
+    idCsrt?: string | null;
+    csrt?: string | null;
+  } | null;
 };
 
 // Textos obrigatórios em homologação (regras da SEFAZ)
@@ -261,7 +275,8 @@ export function montarXmlNfe(d: DadosNfe): ResultadoXml {
         tag("CNPJ", somenteDigitos(rt.cnpj)) +
           tag("xContato", texto(rt.contato, 60)) +
           tag("email", texto(rt.email, 60)) +
-          tag("fone", somenteDigitos(rt.fone))
+          tag("fone", somenteDigitos(rt.fone)) +
+          (rt.idCsrt && rt.csrt ? tag("idCSRT", rt.idCsrt.padStart(2, "0")) + tag("hashCSRT", hashCsrt(rt.csrt, chave)) : "")
       )
     : "";
 

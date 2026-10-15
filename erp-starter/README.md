@@ -81,7 +81,11 @@ Emissão sem intermediários: o sistema fala direto com os webservices da SEFAZ 
 - **Envio real (homologação)**: "Emitir na SEFAZ" no faturamento (`lib/fiscal/sefaz/autorizacao.ts`): `NFeAutorizacao4`
   síncrono, recibo (`NFeRetAutorizacao4`) quando assíncrono, consulta por chave (`NFeConsultaProtocolo4`) para notas
   pendentes e duplicidade (204). A nota é gravada como "pendente" antes do envio; rejeições reaproveitam o número.
-  Homologação tem numeração própria (`empresas.proxima_nfe_homologacao`). Responsável técnico opcional (`RESP_TEC_*`).
+  Homologação tem numeração própria (`empresas.proxima_nfe_homologacao`).
+- **Responsável técnico** (`infRespTec`, variáveis `RESP_TEC_*`): o PR exige e confere o CNPJ contra o cadastro do
+  emitente na SEFAZ (rejeição 974) — o desenvolvedor precisa estar credenciado (UPD na Receita/PR) e vinculado a cada
+  empresa emissora. Com `RESP_TEC_ID_CSRT` + `RESP_TEC_CSRT` (sigiloso) o XML leva `idCSRT` e
+  `hashCSRT = Base64(SHA1(CSRT + chave))`, conferido com o exemplo da NT 2018.005.
 - Próximas: eventos (cancelamento, CC-e, inutilização), produção.
 
 Variável obrigatória: `FISCAL_CHAVE_CRIPTOGRAFIA` (veja `.env.example`) — a mesma no local e na Vercel.
