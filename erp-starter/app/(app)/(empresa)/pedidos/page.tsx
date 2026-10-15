@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PedidoStatusBadge } from "@/components/status-badge";
 import { FaturarNfeDialog } from "@/components/faturar-nfe-dialog";
-import { NotaAcoes } from "@/components/nota-acoes";
+import { NotaAcoes, NotaStatusBadge } from "@/components/nota-acoes";
 import { Badge } from "@/components/ui/badge";
 import { RowActions } from "@/components/row-actions";
 import { SimpleSelect } from "@/components/simple-select";
@@ -455,10 +455,10 @@ export default function PedidosPage() {
                         <FileText className="size-4 shrink-0 text-muted-foreground" />
                         <span className="flex-1">
                           NF-e nº {n.numero} · série {n.serie}
-                          {n.simulacao && <Badge variant="warning" className="ml-2">Simulação</Badge>}
+                          <span className="ml-2 inline-flex"><NotaStatusBadge status={n.status} simulacao={n.simulacao} /></span>
                         </span>
                         <span className="tabular-nums">{formatarMoeda(n.valor_total)}</span>
-                        <NotaAcoes id={n.id} />
+                        <NotaAcoes id={n.id} autorizada={n.status === "autorizada"} />
                       </li>
                     ))}
                   </ul>

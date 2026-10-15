@@ -60,6 +60,8 @@ export type DadosNfe = {
   itens: ItemNfe[];
   pagamento: { forma: string; descricao?: string | null };
   informacoesComplementares?: string | null;
+  // Responsável técnico pelo sistema emissor (exigido por algumas UFs)
+  responsavelTecnico?: { cnpj: string; contato: string; email: string; fone: string } | null;
 };
 
 // Textos obrigatórios em homologação (regras da SEFAZ)
@@ -252,9 +254,19 @@ export function montarXmlNfe(d: DadosNfe): ResultadoXml {
   );
   const infCpl = texto(d.informacoesComplementares, 5000);
   const infAdic = infCpl ? grupo("infAdic", tag("infCpl", infCpl)) : "";
+  const rt = d.responsavelTecnico;
+  const infRespTec = rt
+    ? grupo(
+        "infRespTec",
+        tag("CNPJ", somenteDigitos(rt.cnpj)) +
+          tag("xContato", texto(rt.contato, 60)) +
+          tag("email", texto(rt.email, 60)) +
+          tag("fone", somenteDigitos(rt.fone))
+      )
+    : "";
 
   const idInfNFe = `NFe${chave}`;
-  const infNFe = grupo("infNFe", ide + emit + dest + det + total + transp + pag + infAdic, ` Id="${idInfNFe}" versao="4.00"`);
+  const infNFe = grupo("infNFe", ide + emit + dest + det + total + transp + pag + infAdic + infRespTec, ` Id="${idInfNFe}" versao="4.00"`);
 
   return {
     xml: `<NFe xmlns="${NS_NFE}">${infNFe}</NFe>`,

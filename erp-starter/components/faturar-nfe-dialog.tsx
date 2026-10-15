@@ -1,8 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileCheck2, FlaskConical, Loader2, Printer, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileCheck2,
+  FlaskConical,
+  Loader2,
+  Printer,
+  RefreshCw,
+  Send,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 import { formatarMoeda } from "@/lib/format";
 import { FORMAS_PAGAMENTO } from "@/lib/fiscal/nfe/constantes";
 import { SimpleSelect } from "@/components/simple-select";
@@ -17,6 +30,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+type Modo = "sefaz" | "simulacao";
+
 type Verificacao = {
   chave: string;
   numero: number;
@@ -26,28 +41,115 @@ type Verificacao = {
   totais: { produtos: number; desconto: number; nota: number };
 };
 
-type NotaEmitida = {
+export type NotaEmitida = {
   id: number;
   chave: string;
   numero: number;
   serie: number;
-  protocolo: string;
-  x_motivo: string;
+  status: "autorizada" | "rejeitada" | "denegada" | "pendente";
+  c_stat: string | null;
+  protocolo: string | null;
+  x_motivo: string | null;
   valor_total: number;
-  usandoA1: boolean;
+  simulacao: boolean;
 };
 
 const formatarChave = (chave: string) => chave.replace(/(\d{4})(?=\d)/g, "$1 ");
 
-async function chamar(corpo: object) {
-  const resposta = await fetch("/api/fiscal/nfe", {
+async function chamar(url: string, corpo?: object) {
+  const resposta = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: corpo ? JSON.stringify(corpo) : undefined,
   });
   return { ok: resposta.ok, json: await resposta.json().catch(() => ({})) };
 }
 
+// ---------- Resultado ----------
+function Resultado({ nota, onAtualizar, onFechar }: { nota: NotaEmitida; onAtualizar: (n: NotaEmitida) => void; onFechar: () => void }) {
+  const [consultando, setConsultando] = useState(false);
+
+  async function consultar() {
+    setConsultando(true);
+    const { ok, json } = await chamar(`/api/fiscal/nfe/${nota.id}/consultar`);
+    setConsultando(false);
+    if (!ok) {
+      toast.error(json.error ?? "Falha ao consultar a SEFAZ.");
+      return;
+    }
+    onAtualizar(json.nota);
+  }
+
+  const visual = {
+    autorizada: { icone: CheckCircle2, cor: "border-success/30 bg-success/5", iconeCor: "text-success", titulo: "NF-e autorizada" },
+    rejeitada: { icone: XCircle, cor: "border-destructive/30 bg-destructive/5", iconeCor: "text-destructive", titulo: "NF-e rejeitada pela SEFAZ" },
+    denegada: { icone: XCircle, cor: "border-destructive/30 bg-destructive/5", iconeCor: "text-destructive", titulo: "Uso da NF-e denegado" },
+    pendente: { icone: Clock, cor: "border-warning/40 bg-warning/10", iconeCor: "text-warning-foreground", titulo: "Aguardando a SEFAZ" },
+  }[nota.status];
+  const Icone = visual.icone;
+
+  return (
+    <div className="space-y-4">
+      <div className={cn("flex items-start gap-3 rounded-2xl border p-4", visual.cor)}>
+        <Icone className={cn("mt-0.5 size-5 shrink-0", visual.iconeCor)} />
+        <div className="min-w-0 text-sm">
+          <p className="font-medium">
+            {nota.simulacao ? "NF-e gerada (simulação)" : visual.titulo} · nº {nota.numero} · série {nota.serie} ·{" "}
+            {formatarMoeda(nota.valor_total)}
+          </p>
+          <p className="text-muted-foreground">
+            {nota.c_stat && <span className="mr-1 font-medium tabular-nums">{nota.c_stat} -</span>}
+            {nota.x_motivo}
+          </p>
+          {nota.status === "rejeitada" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Corrija o que a SEFAZ apontou e fature de novo: o mesmo número será reaproveitado.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <dl className="space-y-2 text-sm">
+        <div>
+          <dt className="text-xs text-muted-foreground">Chave de acesso</dt>
+          <dd className="font-mono text-[13px] break-all">{formatarChave(nota.chave)}</dd>
+        </div>
+        {nota.protocolo && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{nota.simulacao ? "Protocolo (simulado)" : "Protocolo de autorização"}</dt>
+            <dd className="font-mono tabular-nums">{nota.protocolo}</dd>
+          </div>
+        )}
+      </dl>
+
+      <DialogFooter>
+        <Button variant="outline" onClick={onFechar}>
+          Fechar
+        </Button>
+        {nota.status === "pendente" && (
+          <Button onClick={consultar} disabled={consultando}>
+            {consultando ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            Consultar situação
+          </Button>
+        )}
+        {nota.status === "autorizada" && (
+          <>
+            <Button variant="outline" nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/xml`} />}>
+              <Download />
+              Baixar XML
+            </Button>
+            <Button nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/danfe`} target="_blank" rel="noopener" />}>
+              <Printer />
+              Abrir DANFE
+            </Button>
+          </>
+        )}
+      </DialogFooter>
+    </div>
+  );
+}
+
+// ---------- Diálogo ----------
 export function FaturarNfeDialog({
   pedido,
   onFechar,
@@ -57,6 +159,7 @@ export function FaturarNfeDialog({
   onFechar: () => void;
   onEmitida: () => void;
 }) {
+  const [modo, setModo] = useState<Modo>("sefaz");
   const [forma, setForma] = useState("17");
   const [conferindo, setConferindo] = useState(false);
   const [pendencias, setPendencias] = useState<string[]>([]);
@@ -65,11 +168,16 @@ export function FaturarNfeDialog({
   const [emitindo, setEmitindo] = useState(false);
   const [nota, setNota] = useState<NotaEmitida | null>(null);
 
-  async function conferir() {
+  async function conferir(modoConferencia = modo) {
     if (!pedido) return;
     setConferindo(true);
     setErro(null);
-    const { ok, json } = await chamar({ pedidoId: pedido.id, formaPagamento: forma, acao: "verificar" });
+    const { ok, json } = await chamar("/api/fiscal/nfe", {
+      pedidoId: pedido.id,
+      formaPagamento: forma,
+      acao: "verificar",
+      modo: modoConferencia,
+    });
     setConferindo(false);
     setPendencias(json.pendencias ?? []);
     setVerificacao(ok ? json.verificacao : null);
@@ -84,10 +192,15 @@ export function FaturarNfeDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, [pedido?.id]);
 
+  function trocarModo(novo: Modo) {
+    setModo(novo);
+    conferir(novo);
+  }
+
   async function emitir() {
     if (!pedido) return;
     setEmitindo(true);
-    const { ok, json } = await chamar({ pedidoId: pedido.id, formaPagamento: forma, acao: "emitir" });
+    const { ok, json } = await chamar("/api/fiscal/nfe", { pedidoId: pedido.id, formaPagamento: forma, acao: "emitir", modo });
     setEmitindo(false);
     if (!ok) {
       if (json.pendencias) setPendencias(json.pendencias);
@@ -95,9 +208,17 @@ export function FaturarNfeDialog({
       return;
     }
     setNota(json.nota);
-    toast.success(`NF-e nº ${json.nota.numero} gerada (simulação).`);
+    const n: NotaEmitida = json.nota;
+    if (n.status === "autorizada") toast.success(`NF-e nº ${n.numero} ${n.simulacao ? "gerada (simulação)" : "autorizada"}.`);
+    else if (n.status === "pendente") toast.warning("A SEFAZ ainda não respondeu. Consulte a situação em instantes.");
+    else toast.error(`SEFAZ: ${n.c_stat} - ${n.x_motivo}`);
     onEmitida();
   }
+
+  const opcoesModo: { valor: Modo; titulo: string; descricao: string; icone: typeof Send }[] = [
+    { valor: "sefaz", titulo: "Enviar à SEFAZ", descricao: "Homologação: envio real, sem valor fiscal", icone: Send },
+    { valor: "simulacao", titulo: "Simular", descricao: "Não envia; protocolo simulado", icone: FlaskConical },
+  ];
 
   return (
     <Dialog open={!!pedido} onOpenChange={(aberto) => !aberto && onFechar()}>
@@ -107,58 +228,39 @@ export function FaturarNfeDialog({
           <DialogDescription>Emissão de NF-e modelo 55.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex gap-3 rounded-2xl bg-warning/12 p-3 text-sm">
-          <FlaskConical className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
-          <p>
-            <strong>Modo simulação.</strong> A nota é montada, assinada e validada no schema oficial, mas{" "}
-            <strong>não é enviada à SEFAZ</strong> e não tem valor fiscal. O envio real entra quando o certificado A1 estiver
-            cadastrado e testado.
-          </p>
-        </div>
-
         {nota ? (
-          // ---------- Resultado ----------
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl border border-success/30 bg-success/5 p-4">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
-              <div className="min-w-0 text-sm">
-                <p className="font-medium">
-                  NF-e nº {nota.numero} · série {nota.serie} · {formatarMoeda(nota.valor_total)}
-                </p>
-                <p className="text-muted-foreground">{nota.x_motivo}</p>
-              </div>
-            </div>
-            <dl className="space-y-2 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Chave de acesso</dt>
-                <dd className="font-mono text-[13px] break-all">{formatarChave(nota.chave)}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Protocolo (simulado)</dt>
-                <dd className="font-mono tabular-nums">{nota.protocolo}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Assinatura</dt>
-                <dd>{nota.usandoA1 ? "Certificado A1 da empresa" : "Certificado de teste"}</dd>
-              </div>
-            </dl>
-            <DialogFooter>
-              <Button variant="outline" onClick={onFechar}>
-                Fechar
-              </Button>
-              <Button variant="outline" nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/xml`} />}>
-                <Download />
-                Baixar XML
-              </Button>
-              <Button nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/danfe`} target="_blank" rel="noopener" />}>
-                <Printer />
-                Abrir DANFE
-              </Button>
-            </DialogFooter>
-          </div>
+          <Resultado
+            nota={nota}
+            onFechar={onFechar}
+            onAtualizar={(n) => {
+              setNota(n);
+              onEmitida();
+            }}
+          />
         ) : (
-          // ---------- Conferência + emissão ----------
           <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Modo de emissão">
+              {opcoesModo.map(({ valor, titulo, descricao, icone: Icone }) => (
+                <button
+                  key={valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === valor}
+                  onClick={() => trocarModo(valor)}
+                  className={cn(
+                    "flex items-start gap-2 rounded-2xl border p-3 text-left text-sm transition-colors hover:bg-muted/50",
+                    modo === valor && "border-primary bg-primary/5 ring-1 ring-primary"
+                  )}
+                >
+                  <Icone className={cn("mt-0.5 size-4 shrink-0", modo === valor ? "text-primary" : "text-muted-foreground")} />
+                  <span>
+                    <span className="block font-medium">{titulo}</span>
+                    <span className="block text-xs text-muted-foreground">{descricao}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+
             {conferindo ? (
               <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Conferindo cadastros e validando o XML…
@@ -174,7 +276,7 @@ export function FaturarNfeDialog({
                   ))}
                 </ul>
                 <p className="text-xs text-muted-foreground">
-                  Ajuste em Empresas, Clientes ou Produtos e clique em conferir novamente.
+                  Ajuste em Empresas, Clientes, Produtos ou Fiscal e clique em conferir novamente.
                 </p>
               </div>
             ) : erro ? (
@@ -209,13 +311,13 @@ export function FaturarNfeDialog({
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={conferir} disabled={conferindo || emitindo}>
+              <Button variant="outline" onClick={() => conferir()} disabled={conferindo || emitindo}>
                 <RefreshCw />
                 Conferir novamente
               </Button>
               <Button onClick={emitir} disabled={!verificacao || pendencias.length > 0 || emitindo || conferindo}>
-                {emitindo ? <Loader2 className="animate-spin" /> : <FileCheck2 />}
-                Emitir NF-e (simulação)
+                {emitindo ? <Loader2 className="animate-spin" /> : modo === "sefaz" ? <Send /> : <FlaskConical />}
+                {emitindo ? (modo === "sefaz" ? "Enviando à SEFAZ…" : "Gerando…") : modo === "sefaz" ? "Emitir na SEFAZ" : "Simular emissão"}
               </Button>
             </DialogFooter>
           </div>

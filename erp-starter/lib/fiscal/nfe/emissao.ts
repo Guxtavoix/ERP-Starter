@@ -2,6 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buscarCep } from "@/lib/consultas";
 import { carregarCertificadoEmpresa } from "@/lib/fiscal/certificado-empresa";
+import type { CertificadoA1 } from "@/lib/fiscal/certificado";
+import {
+  consultarPorChave,
+  consultarRecibo,
+  enviarNfe,
+  montarNfeProc,
+  type ResultadoEnvio,
+} from "@/lib/fiscal/sefaz/autorizacao";
 import { certificadoDeTeste } from "@/lib/fiscal/certificado-teste";
 import { UFS_SUPORTADAS, type Ambiente } from "@/lib/fiscal/sefaz/webservices";
 import { assinarNfe } from "./assinatura";
@@ -83,6 +91,8 @@ export async function emitirNfePedido(
     formaPagamento: string;
     descricaoPagamento?: string | null;
     somenteVerificar?: boolean;
+    // "sefaz" envia de verdade (exige A1); "simulacao" gera protocolo simulado
+    modo: "simulacao" | "sefaz";
   }
 ) {
   const pendencias: string[] = [];
@@ -147,6 +157,17 @@ export async function emitirNfePedido(
     if (!CSOSN_SUPORTADOS[s(l.itens?.csosn) || "102"]) pendencias.push(`Produto "${nome}": CSOSN não suportado.`);
   }
 
+  let certificado: CertificadoA1 | null = null;
+  try {
+    certificado = await carregarCertificadoEmpresa(supabase, empresa.id);
+  } catch {
+    if (opcoes.modo === "sefaz") pendencias.push("Cadastre o certificado digital A1 na tela Fiscal · NF-e.");
+  }
+  const ambiente = (empresa.ambiente_nfe ?? 2) as Ambiente;
+  if (opcoes.modo === "sefaz" && ambiente === 1) {
+    pendencias.push("A emissão em produção ainda não está liberada. Use o ambiente de homologação.");
+  }
+
   if (pendencias.length) throw new PendenciasNfe(pendencias);
 
   // CFOP: 5102 dentro do estado; fora: 6102 (contribuinte) ou 6108 (não contribuinte)
@@ -157,9 +178,33 @@ export async function emitirNfePedido(
     Number(pedido.valor_desconto) || 0
   );
 
-  const ambiente = (empresa.ambiente_nfe ?? 2) as Ambiente;
-  const numero = Number(empresa.proxima_nfe); // simulação não consome numeração
   const serie = Number(empresa.serie_nfe);
+  const real = opcoes.modo === "sefaz";
+
+  // Numeração: na SEFAZ, reaproveita o número de uma tentativa rejeitada deste pedido
+  // (nota rejeitada não consome número), exceto rejeição 539 (número já usado com outra chave).
+  const { data: rejeitada } = real
+    ? await supabase
+        .from("notas_fiscais")
+        .select("id, numero, serie")
+        .eq("pedido_id", pedido.id)
+        .eq("ambiente", ambiente)
+        .eq("simulacao", false)
+        .eq("status", "rejeitada")
+        .neq("c_stat", "539")
+        .order("criado_em", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+
+  const contador = Number(ambiente === 1 ? empresa.proxima_nfe : empresa.proxima_nfe_homologacao);
+  let numero: number;
+  if (rejeitada && rejeitada.serie === serie) numero = rejeitada.numero;
+  else if (real && !opcoes.somenteVerificar) {
+    const { data, error } = await supabase.rpc("reservar_numero_nfe", { p_empresa_id: empresa.id, p_ambiente: ambiente });
+    if (error || !data) throw new Error(`Não foi possível reservar o número da nota: ${error?.message ?? ""}`);
+    numero = Number(data);
+  } else numero = contador; // prévia / simulação: não consome numeração
 
   const dados: DadosNfe = {
     ambiente,
@@ -209,66 +254,227 @@ export async function emitirNfePedido(
       .join(" "),
   };
 
-  // Certificado: o A1 da empresa se houver; senão um certificado de teste (só na simulação)
-  let certificado;
-  let usandoA1 = true;
-  try {
-    certificado = await carregarCertificadoEmpresa(supabase, empresa.id);
-  } catch {
-    usandoA1 = false;
-    certificado = certificadoDeTeste(dados.emitente.cnpj, dados.emitente.razaoSocial);
-  }
+  dados.responsavelTecnico =
+    process.env.RESP_TEC_CNPJ && process.env.RESP_TEC_EMAIL
+      ? {
+          cnpj: process.env.RESP_TEC_CNPJ,
+          contato: process.env.RESP_TEC_CONTATO ?? "",
+          email: process.env.RESP_TEC_EMAIL,
+          fone: process.env.RESP_TEC_FONE ?? "",
+        }
+      : null;
+
+  // Simulação sem A1: assina com certificado de teste
+  const usandoA1 = !!certificado;
+  const certificadoAssinatura = certificado ?? certificadoDeTeste(dados.emitente.cnpj, dados.emitente.razaoSocial);
 
   const montado = montarXmlNfe(dados);
-  const assinado = assinarNfe(montado.xml, montado.idInfNFe, certificado);
+  const assinado = assinarNfe(montado.xml, montado.idInfNFe, certificadoAssinatura);
   const validacao = await validarXmlNfe(assinado.xml);
   if (!validacao.valido) {
     throw new Error(`XML gerado não passou no schema da NF-e: ${validacao.erros.slice(0, 3).join(" | ")}`);
   }
 
-  const resumo = {
-    chave: montado.chave,
-    numero,
-    serie,
-    totais: montado.totais,
-    usandoA1,
-    cfop,
-  };
+  const resumo = { chave: montado.chave, numero, serie, totais: montado.totais, usandoA1, cfop, modo: opcoes.modo };
   if (opcoes.somenteVerificar) return { verificacao: resumo };
 
-  const autorizacao = autorizarSimulado({
+  const registroBase = {
+    empresa_id: empresa.id,
+    pedido_id: pedido.id,
+    ambiente,
+    serie,
+    numero,
+    chave: montado.chave,
+    forma_pagamento: opcoes.formaPagamento,
+    valor_total: montado.totais.nota,
+    data_emissao: dados.dataEmissao.toISOString(),
+    xml: assinado.xml,
+  };
+
+  // ---------- Simulação ----------
+  if (!real) {
+    const autorizacao = autorizarSimulado({ xmlAssinado: assinado.xml, chave: montado.chave, digest: assinado.digest, ambiente });
+    const { data: nota, error } = await supabase
+      .from("notas_fiscais")
+      .insert({
+        ...registroBase,
+        simulacao: true,
+        status: "autorizada",
+        c_stat: autorizacao.cStat,
+        x_motivo: autorizacao.xMotivo,
+        protocolo: autorizacao.protocolo,
+        data_autorizacao: autorizacao.dataAutorizacao.toISOString(),
+        xml_protocolado: autorizacao.xmlProtocolado,
+      })
+      .select(CAMPOS_NOTA)
+      .single();
+    if (error) throw new Error(`Não foi possível registrar a nota: ${error.message}`);
+    await supabase.from("pedidos").update({ status_nfe: "Simulada" }).eq("id", pedido.id);
+    return { nota: { ...nota, usandoA1 } };
+  }
+
+  // ---------- Envio real à SEFAZ ----------
+  // Grava como "pendente" ANTES de enviar: se a conexão cair, a nota fica registrada para consulta.
+  const pendente = {
+    ...registroBase,
+    simulacao: false,
+    status: "pendente",
+    c_stat: null,
+    x_motivo: "Enviando à SEFAZ",
+    protocolo: null,
+    recibo: null,
+    xml_protocolado: null,
+  };
+  const gravacao = rejeitada
+    ? await supabase.from("notas_fiscais").update(pendente).eq("id", rejeitada.id).select("id").single()
+    : await supabase.from("notas_fiscais").insert(pendente).select("id").single();
+  if (gravacao.error || !gravacao.data) {
+    throw new Error(`Não foi possível registrar a nota: ${gravacao.error?.message ?? ""}`);
+  }
+
+  const nota = await processarEnvio(supabase, {
+    notaId: gravacao.data.id as number,
+    pedidoId: pedido.id,
+    empresaId: empresa.id,
+    uf: enderecoEmitente.uf,
+    ambiente,
+    certificado: certificado!,
     xmlAssinado: assinado.xml,
     chave: montado.chave,
-    digest: assinado.digest,
-    ambiente,
   });
+  return { nota: { ...nota, usandoA1 } };
+}
+
+const CAMPOS_NOTA = "id, chave, numero, serie, status, c_stat, protocolo, x_motivo, valor_total, simulacao";
+
+const STATUS_PEDIDO_NFE: Record<string, string> = {
+  autorizada: "Autorizada",
+  rejeitada: "Rejeitada",
+  denegada: "Denegada",
+  pendente: "Pendente",
+};
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Envia (ou reconsulta) e grava o resultado na nota, no pedido e no histórico.
+async function processarEnvio(
+  supabase: SupabaseClient,
+  o: {
+    notaId: number;
+    pedidoId: number;
+    empresaId: string;
+    uf: string;
+    ambiente: Ambiente;
+    certificado: CertificadoA1;
+    xmlAssinado: string;
+    chave: string;
+    recibo?: string | null;
+    apenasConsultar?: boolean;
+  }
+) {
+  const inicio = Date.now();
+  let resultado: ResultadoEnvio;
+  let erroRede: string | null = null;
+  const conexao = { uf: o.uf, ambiente: o.ambiente, certificado: o.certificado };
+
+  try {
+    if (o.apenasConsultar) {
+      resultado = o.recibo
+        ? await consultarRecibo({ ...conexao, recibo: o.recibo })
+        : await consultarPorChave({ ...conexao, chave: o.chave });
+    } else {
+      resultado = await enviarNfe({ ...conexao, xmlNfeAssinado: o.xmlAssinado });
+    }
+
+    // Assíncrono: consulta o recibo algumas vezes antes de devolver "pendente"
+    for (let tentativa = 0; resultado.tipo === "pendente" && tentativa < 3; tentativa++) {
+      await esperar(2000);
+      resultado = await consultarRecibo({ ...conexao, recibo: resultado.recibo });
+    }
+
+    // 204 = duplicidade: a nota já foi autorizada antes (ex.: resposta perdida). Busca o protocolo.
+    if (resultado.tipo !== "pendente" && resultado.cStat === "204") {
+      resultado = await consultarPorChave({ ...conexao, chave: o.chave });
+    }
+  } catch (e) {
+    erroRede = e instanceof Error ? e.message : "Falha de comunicação com a SEFAZ.";
+    resultado = { tipo: "pendente", recibo: o.recibo ?? "", cStat: "", xMotivo: erroRede, xmlRetorno: "" };
+  }
+
+  const atualizacao: Record<string, unknown> = { xml_retorno: resultado.xmlRetorno || null };
+  let status: string;
+  if (resultado.tipo === "protocolo") {
+    status = resultado.situacao;
+    Object.assign(atualizacao, {
+      status,
+      c_stat: resultado.cStat,
+      x_motivo: resultado.xMotivo,
+      protocolo: resultado.protocolo,
+      data_autorizacao: resultado.dataRecebimento,
+      xml_protocolado: resultado.situacao === "rejeitada" ? null : montarNfeProc(o.xmlAssinado, resultado.protNFe),
+    });
+  } else if (resultado.tipo === "lote-rejeitado") {
+    status = "rejeitada";
+    Object.assign(atualizacao, { status, c_stat: resultado.cStat, x_motivo: resultado.xMotivo });
+  } else {
+    status = "pendente";
+    Object.assign(atualizacao, {
+      status,
+      recibo: resultado.recibo || null,
+      x_motivo: erroRede
+        ? `Sem resposta da SEFAZ (${erroRede}). Consulte a situação em instantes.`
+        : "Em processamento na SEFAZ. Consulte a situação em instantes.",
+    });
+  }
 
   const { data: nota, error } = await supabase
     .from("notas_fiscais")
-    .insert({
-      empresa_id: empresa.id,
-      pedido_id: pedido.id,
-      ambiente,
-      simulacao: true,
-      serie,
-      numero,
-      chave: montado.chave,
-      status: "autorizada",
-      c_stat: autorizacao.cStat,
-      x_motivo: autorizacao.xMotivo,
-      protocolo: autorizacao.protocolo,
-      forma_pagamento: opcoes.formaPagamento,
-      valor_total: montado.totais.nota,
-      data_emissao: dados.dataEmissao.toISOString(),
-      data_autorizacao: autorizacao.dataAutorizacao.toISOString(),
-      xml: assinado.xml,
-      xml_protocolado: autorizacao.xmlProtocolado,
-    })
-    .select("id, chave, numero, serie, protocolo, x_motivo, valor_total, simulacao")
+    .update(atualizacao)
+    .eq("id", o.notaId)
+    .select(CAMPOS_NOTA)
     .single();
-  if (error) throw new Error(`Não foi possível registrar a nota: ${error.message}`);
+  if (error || !nota) throw new Error(`Resposta da SEFAZ recebida, mas não foi possível gravar: ${error?.message ?? ""}`);
 
-  await supabase.from("pedidos").update({ status_nfe: "Simulada" }).eq("id", pedido.id);
+  await Promise.all([
+    supabase.from("pedidos").update({ status_nfe: STATUS_PEDIDO_NFE[status] ?? status }).eq("id", o.pedidoId),
+    supabase.from("sefaz_consultas").insert({
+      empresa_id: o.empresaId,
+      servico: o.apenasConsultar ? "NFeConsultaProtocolo4" : "NFeAutorizacao4",
+      ambiente: o.ambiente,
+      uf: o.uf,
+      sucesso: status === "autorizada",
+      c_stat: (atualizacao.c_stat as string | undefined) ?? null,
+      x_motivo: `NF-e ${nota.numero}: ${atualizacao.x_motivo ?? ""}`,
+      tempo_ms: Date.now() - inicio,
+    }),
+  ]);
 
-  return { nota: { ...nota, usandoA1 } };
+  return nota;
+}
+
+// Reconsulta uma nota pendente (sem resposta ou em processamento) e grava o resultado.
+export async function consultarNotaPendente(supabase: SupabaseClient, empresaId: string, notaId: number) {
+  const { data: nota } = await supabase
+    .from("notas_fiscais")
+    .select("id, pedido_id, ambiente, chave, recibo, xml, simulacao")
+    .eq("id", notaId)
+    .eq("empresa_id", empresaId)
+    .single();
+  if (!nota) throw new Error("Nota não encontrada.");
+  if (nota.simulacao) throw new Error("Nota de simulação não é consultada na SEFAZ.");
+
+  const { data: empresa } = await supabase.from("empresas").select("estado").eq("id", empresaId).single();
+  const certificado = await carregarCertificadoEmpresa(supabase, empresaId);
+  return processarEnvio(supabase, {
+    notaId: nota.id,
+    pedidoId: nota.pedido_id,
+    empresaId,
+    uf: s(empresa?.estado),
+    ambiente: nota.ambiente as Ambiente,
+    certificado,
+    xmlAssinado: nota.xml,
+    chave: nota.chave,
+    recibo: nota.recibo,
+    apenasConsultar: true,
+  });
 }
