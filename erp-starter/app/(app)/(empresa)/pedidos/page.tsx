@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, CheckCircle2, Eye, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, Download, Eye, FileText, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
@@ -10,6 +10,8 @@ import { STATUS_ABERTOS, STATUS_PEDIDO, type Cliente, type ItemPedido, type Pedi
 import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PedidoStatusBadge } from "@/components/status-badge";
+import { FaturarNfeDialog } from "@/components/faturar-nfe-dialog";
+import { Badge } from "@/components/ui/badge";
 import { RowActions } from "@/components/row-actions";
 import { SimpleSelect } from "@/components/simple-select";
 import { LinhaVazia, LinhasCarregando } from "@/components/table-states";
@@ -30,6 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 type Filtro = "todos" | (typeof STATUS_PEDIDO)[number];
 type ItemCarrinho = { produto: Produto; quantidade: number };
+type NotaResumo = { id: number; numero: number; serie: number; simulacao: boolean; status: string; valor_total: number; criado_em: string };
 
 const STATUS_OPCOES = Object.fromEntries(STATUS_PEDIDO.map((s) => [s, s]));
 // Na criação, o pedido só pode nascer aberto
@@ -144,6 +147,8 @@ export default function PedidosPage() {
   const [dataEntrega, setDataEntrega] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
+  const [notasDetalhe, setNotasDetalhe] = useState<NotaResumo[]>([]);
+  const [faturando, setFaturando] = useState<Pedido | null>(null);
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase
@@ -183,6 +188,12 @@ export default function PedidosPage() {
     if (error) toast.error("Não foi possível carregar os itens.", { description: error.message });
     else setItensDetalhe((data as ItemPedido[]) ?? []);
     setCarregandoItens(false);
+    const { data: notas } = await supabase
+      .from("notas_fiscais")
+      .select("id, numero, serie, simulacao, status, valor_total, criado_em")
+      .eq("pedido_id", pedido.id)
+      .order("criado_em", { ascending: false });
+    setNotasDetalhe((notas as NotaResumo[]) ?? []);
   }
 
   async function alterarStatus(pedido: Pedido, novoStatus: string) {
@@ -346,7 +357,14 @@ export default function PedidosPage() {
                   <TableCell>{p.clientes?.nome_razao_social ?? "—"}</TableCell>
                   <TableCell className="tabular-nums">{formatarDataSimples(p.data_entrega)}</TableCell>
                   <TableCell>
-                    <PedidoStatusBadge status={p.status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <PedidoStatusBadge status={p.status} />
+                      {p.status_nfe && p.status_nfe !== "Não Emitida" && (
+                        <Badge variant="neutral" title="Nota fiscal">
+                          <FileText /> NF-e {p.status_nfe.toLowerCase()}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{formatarMoeda(p.valor_final)}</TableCell>
                   <TableCell className="pr-3">
@@ -427,6 +445,27 @@ export default function PedidosPage() {
                 </div>
               )}
 
+              {notasDetalhe.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Notas fiscais</p>
+                  <ul className="divide-y rounded-2xl border text-sm">
+                    {notasDetalhe.map((n) => (
+                      <li key={n.id} className="flex items-center gap-3 px-3 py-2">
+                        <FileText className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="flex-1">
+                          NF-e nº {n.numero} · série {n.serie}
+                          {n.simulacao && <Badge variant="warning" className="ml-2">Simulação</Badge>}
+                        </span>
+                        <span className="tabular-nums">{formatarMoeda(n.valor_total)}</span>
+                        <Button variant="ghost" size="icon-sm" aria-label="Baixar XML" nativeButton={false} render={<a href={`/api/fiscal/nfe/${n.id}/xml`} />}>
+                          <Download />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 {ehAdmin ? (
                   <div className="flex items-center gap-2">
@@ -443,18 +482,34 @@ export default function PedidosPage() {
                 ) : (
                   <span />
                 )}
-                {/* Futuro: "Faturar" (emissão de NF-e em PDF/XML) entra ao lado deste botão. */}
+                <div className="flex flex-col gap-2 sm:flex-row">
+                {ehAdmin && detalhe.status === "Finalizado" && (
+                  <Button variant="outline" onClick={() => setFaturando(detalhe)}>
+                    <FileText />
+                    Faturar NF-e
+                  </Button>
+                )}
                 {STATUS_ABERTOS.includes(detalhe.status) && (
                   <Button onClick={() => finalizarPedido(detalhe)} disabled={finalizando}>
                     {finalizando ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
                     Finalizar pedido
                   </Button>
                 )}
+                </div>
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
+
+      <FaturarNfeDialog
+        pedido={faturando}
+        onFechar={() => setFaturando(null)}
+        onEmitida={() => {
+          carregar();
+          if (detalhe) abrirDetalhe(detalhe);
+        }}
+      />
 
       {/* ----- Novo pedido ----- */}
       <Dialog open={novoAberto} onOpenChange={setNovoAberto}>

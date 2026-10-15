@@ -15,7 +15,7 @@ export default async function FiscalPage() {
   if (!sessao || sessao.papel === "usuario_comum") notFound();
   if (!sessao.empresaId) notFound();
 
-  const [empresa, certificado, consultas] = await Promise.all([
+  const [empresa, certificado, consultas, notas] = await Promise.all([
     supabase
       .from("empresas")
       .select("id, razao_social, nome_fantasia, cnpj, estado, ambiente_nfe, serie_nfe, proxima_nfe")
@@ -28,6 +28,12 @@ export default async function FiscalPage() {
       .eq("empresa_id", sessao.empresaId)
       .order("criado_em", { ascending: false })
       .limit(8),
+    supabase
+      .from("notas_fiscais")
+      .select("id, numero, serie, simulacao, status, valor_total, criado_em, pedidos(numero_pedido, clientes(nome_razao_social))")
+      .eq("empresa_id", sessao.empresaId)
+      .order("criado_em", { ascending: false })
+      .limit(20),
   ]);
 
   if (!empresa.data) notFound();
@@ -39,6 +45,7 @@ export default async function FiscalPage() {
       dias_restantes: diasAte(certificado.data.valido_ate),
     },
     consultas: consultas.data ?? [],
+    notas: (notas.data ?? []) as unknown as DadosFiscais["notas"],
   };
 
   return (

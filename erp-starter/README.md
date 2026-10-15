@@ -43,6 +43,7 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 - `20261015_01_base_app.sql`: RPC `criar_pedido` (grava pedido + itens numa transação) e coluna `pedidos.observacoes`.
 - `20261015_02_papeis_e_rls.sql`: cadeia de permissões e RLS por papel/empresa.
 - `20261015_03_entrega_finalizacao.sql`: data de entrega, RPC `finalizar_pedido` e cadastros restritos aos admins.
+- `20261015_05_notas_fiscais.sql`: dados fiscais do produto (origem, CSOSN, CEST, GTIN), tabela `notas_fiscais` e `reservar_numero_nfe`.
 - `20261015_04_fiscal_base.sql`: ambiente da NF-e, certificados, histórico de consultas à SEFAZ e bucket `certificados`.
 
 ## Permissões
@@ -69,7 +70,11 @@ Emissão sem intermediários: o sistema fala direto com os webservices da SEFAZ 
   A raiz ICP-Brasil v10 vem no projeto (`lib/fiscal/icp-brasil.ts`), sem desligar a verificação de TLS.
 - **Ambiente**: `empresas.ambiente_nfe` (2 = homologação, 1 = produção). Começa em homologação.
 - **Etapa 1 (pronta)**: consulta de status do serviço (`NFeStatusServico4`), com histórico em `sefaz_consultas`.
-- Próximas: montagem e assinatura do XML, autorização, DANFE em PDF, eventos (cancelamento, CC-e, inutilização).
+- **Etapa 2 (em simulação)**: "Faturar NF-e" no pedido finalizado — confere cadastros, monta o XML (leiaute 4.00,
+  Simples Nacional/MEI), assina (XMLDSig RSA-SHA1/C14N, `lib/fiscal/nfe/assinatura.ts`), valida nos schemas oficiais
+  PL_010 v1.30 (`lib/fiscal/schemas`) e gera protocolo **simulado** (`notas_fiscais.simulacao = true`, sem consumir numeração).
+  Sem A1, assina com um certificado de teste. Falta: envio real (`NFeAutorizacao4`), que depende do certificado A1.
+- Próximas: DANFE em PDF, eventos (cancelamento, CC-e, inutilização), produção.
 
 Variável obrigatória: `FISCAL_CHAVE_CRIPTOGRAFIA` (veja `.env.example`) — a mesma no local e na Vercel.
 As funções da Vercel rodam em São Paulo (`vercel.json`), perto da SEFAZ e do Supabase.

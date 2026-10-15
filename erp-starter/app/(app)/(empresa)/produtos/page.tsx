@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
 import { formatarMoeda, parseDecimal, somenteDigitos } from "@/lib/format";
 import { UNIDADES, type Produto } from "@/lib/tipos";
+import { CSOSN_SUPORTADOS, ORIGENS } from "@/lib/fiscal/nfe/constantes";
 import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { AtivoBadge } from "@/components/status-badge";
@@ -36,10 +37,25 @@ type Form = {
   preco: string;
   unidade: string;
   ncm: string;
+  cest: string;
+  gtin: string;
+  origem: string;
+  csosn: string;
   ativo: string;
 };
 
-const FORM_VAZIO: Form = { nome: "", descricao: "", preco: "", unidade: "UN", ncm: "", ativo: "true" };
+const FORM_VAZIO: Form = {
+  nome: "",
+  descricao: "",
+  preco: "",
+  unidade: "UN",
+  ncm: "",
+  cest: "",
+  gtin: "",
+  origem: "0",
+  csosn: "102",
+  ativo: "true",
+};
 
 export default function ProdutosPage() {
   const { empresaId } = useEmpresaAtiva();
@@ -98,6 +114,10 @@ export default function ProdutosPage() {
       preco: produto.preco != null ? String(produto.preco).replace(".", ",") : "",
       unidade: produto.unidade ?? "UN",
       ncm: produto.ncm ?? "",
+      cest: produto.cest ?? "",
+      gtin: produto.gtin ?? "",
+      origem: String(produto.origem ?? 0),
+      csosn: produto.csosn ?? "102",
       ativo: produto.ativo === false ? "false" : "true",
     });
     setDialogAberto(true);
@@ -106,6 +126,11 @@ export default function ProdutosPage() {
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const preco = parseDecimal(form.preco);
+    const ncm = somenteDigitos(form.ncm);
+    if (ncm && ncm.length !== 8) {
+      toast.error("O NCM deve ter 8 dígitos.");
+      return;
+    }
     if (!Number.isFinite(preco) || preco < 0) {
       toast.error("Informe um preço válido.");
       return;
@@ -117,7 +142,11 @@ export default function ProdutosPage() {
       descricao: form.descricao.trim(),
       preco,
       unidade: form.unidade,
-      ncm: somenteDigitos(form.ncm) || null,
+      ncm: ncm || null,
+      cest: somenteDigitos(form.cest) || null,
+      gtin: somenteDigitos(form.gtin) || null,
+      origem: Number(form.origem),
+      csosn: form.csosn,
       ativo: form.ativo === "true",
     };
 
@@ -233,7 +262,7 @@ export default function ProdutosPage() {
       </Card>
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editando ? "Editar produto" : "Novo produto"}</DialogTitle>
             <DialogDescription>
@@ -258,15 +287,43 @@ export default function ProdutosPage() {
                 <Label htmlFor="unidade">Unidade</Label>
                 <SimpleSelect id="unidade" value={form.unidade} onChange={set("unidade")} opcoes={UNIDADES} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="ncm">NCM</Label>
-                <Input id="ncm" inputMode="numeric" maxLength={10} value={form.ncm} onChange={(e) => set("ncm")(e.target.value)} placeholder="0000.00.00" />
-              </div>
-              <div className="space-y-2">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="ativo">Status</Label>
                 <SimpleSelect id="ativo" value={form.ativo} onChange={set("ativo")} opcoes={{ true: "Ativo", false: "Inativo" }} />
               </div>
             </div>
+
+            <fieldset className="space-y-4 rounded-2xl border p-4">
+              <legend className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Dados fiscais (NF-e)
+              </legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="ncm">NCM *</Label>
+                  <Input id="ncm" inputMode="numeric" maxLength={10} value={form.ncm} onChange={(e) => set("ncm")(e.target.value)} placeholder="00000000" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cest">CEST</Label>
+                  <Input id="cest" inputMode="numeric" maxLength={9} value={form.cest} onChange={(e) => set("cest")(e.target.value)} placeholder="Se houver substituição tributária" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="origem">Origem</Label>
+                  <SimpleSelect id="origem" value={form.origem} onChange={set("origem")} opcoes={ORIGENS} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="csosn">CSOSN (Simples Nacional)</Label>
+                  <SimpleSelect id="csosn" value={form.csosn} onChange={set("csosn")} opcoes={CSOSN_SUPORTADOS} />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="gtin">Código de barras (GTIN/EAN)</Label>
+                  <Input id="gtin" inputMode="numeric" maxLength={14} value={form.gtin} onChange={(e) => set("gtin")(e.target.value)} placeholder="Deixe em branco se não tiver" />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                O NCM é obrigatório para faturar. Na dúvida sobre NCM, CEST ou CSOSN, confirme com o contador da empresa.
+              </p>
+            </fieldset>
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogAberto(false)}>
                 Cancelar

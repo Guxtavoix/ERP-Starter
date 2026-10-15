@@ -30,6 +30,10 @@ export type Produto = {
   preco: number | null;
   unidade: string | null;
   ncm: string | null;
+  cest: string | null;
+  gtin: string | null;
+  origem: number | null;
+  csosn: string | null;
   ativo: boolean | null;
   data_criacao: string;
 };
