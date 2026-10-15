@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Circle,
-  Download,
   FileText,
   FileKey2,
   Loader2,
@@ -20,6 +19,7 @@ import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
 import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { NotaAcoes } from "@/components/nota-acoes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -391,7 +391,7 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
       feito: false,
       parcial: dados.notas.length > 0,
     },
-    { titulo: "DANFE em PDF e XML", descricao: "Geração do documento e armazenamento", feito: false },
+    { titulo: "DANFE em PDF e XML", descricao: "DANFE gerado a partir do XML, com código de barras da chave", feito: true },
     { titulo: "Eventos", descricao: "Cancelamento, carta de correção e inutilização", feito: false },
     { titulo: "Produção", descricao: "Liberar emissão com validade jurídica", feito: false },
   ];
@@ -454,9 +454,7 @@ function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
                 </div>
                 {n.simulacao ? <Badge variant="warning">Simulação</Badge> : <Badge variant="success">Autorizada</Badge>}
                 <span className="hidden w-24 text-right tabular-nums sm:inline">{formatarMoeda(n.valor_total)}</span>
-                <Button variant="ghost" size="icon-sm" aria-label="Baixar XML" nativeButton={false} render={<a href={`/api/fiscal/nfe/${n.id}/xml`} />}>
-                  <Download />
-                </Button>
+                <NotaAcoes id={n.id} />
               </li>
             ))}
           </ul>

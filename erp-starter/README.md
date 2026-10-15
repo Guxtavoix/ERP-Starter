@@ -74,7 +74,10 @@ Emissão sem intermediários: o sistema fala direto com os webservices da SEFAZ 
   Simples Nacional/MEI), assina (XMLDSig RSA-SHA1/C14N, `lib/fiscal/nfe/assinatura.ts`), valida nos schemas oficiais
   PL_010 v1.30 (`lib/fiscal/schemas`) e gera protocolo **simulado** (`notas_fiscais.simulacao = true`, sem consumir numeração).
   Sem A1, assina com um certificado de teste. Falta: envio real (`NFeAutorizacao4`), que depende do certificado A1.
-- Próximas: DANFE em PDF, eventos (cancelamento, CC-e, inutilização), produção.
+- **Etapa 3 (pronta)**: DANFE em PDF (A4 retrato, leiaute do Manual) gerado a partir do XML guardado
+  (`lib/fiscal/danfe`): canhoto, código de barras Code-128C da chave (implementação própria, conferida com leitor ZXing),
+  quadros fiscais, produtos com várias folhas e marca d'água "SEM VALOR FISCAL" em homologação/simulação.
+- Próximas: envio real à SEFAZ (com o A1), eventos (cancelamento, CC-e, inutilização), produção.
 
 Variável obrigatória: `FISCAL_CHAVE_CRIPTOGRAFIA` (veja `.env.example`) — a mesma no local e na Vercel.
 As funções da Vercel rodam em São Paulo (`vercel.json`), perto da SEFAZ e do Supabase.

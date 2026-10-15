@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, CheckCircle2, Download, Eye, FileText, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, Eye, FileText, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PedidoStatusBadge } from "@/components/status-badge";
 import { FaturarNfeDialog } from "@/components/faturar-nfe-dialog";
+import { NotaAcoes } from "@/components/nota-acoes";
 import { Badge } from "@/components/ui/badge";
 import { RowActions } from "@/components/row-actions";
 import { SimpleSelect } from "@/components/simple-select";
@@ -457,9 +458,7 @@ export default function PedidosPage() {
                           {n.simulacao && <Badge variant="warning" className="ml-2">Simulação</Badge>}
                         </span>
                         <span className="tabular-nums">{formatarMoeda(n.valor_total)}</span>
-                        <Button variant="ghost" size="icon-sm" aria-label="Baixar XML" nativeButton={false} render={<a href={`/api/fiscal/nfe/${n.id}/xml`} />}>
-                          <Download />
-                        </Button>
+                        <NotaAcoes id={n.id} />
                       </li>
                     ))}
                   </ul>
