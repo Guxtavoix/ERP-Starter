@@ -4,8 +4,8 @@ import { emitirNfePedido, PendenciasNfe } from "@/lib/fiscal/nfe/emissao";
 
 export const runtime = "nodejs";
 
-// Fatura um pedido (NF-e). acao "verificar" só confere os dados e valida o XML;
-// "emitir" gera a nota (por enquanto em simulação).
+// Fatura um pedido (NF-e). acao "verificar" só confere os dados e valida o XML; "emitir" gera a nota.
+// modo "sefaz" envia de verdade (ambiente da empresa, exige A1); "simulacao" gera protocolo simulado.
 export async function POST(request: Request) {
   const ctx = await contextoFiscal();
   if ("erro" in ctx) return NextResponse.json({ error: ctx.erro }, { status: ctx.status });
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       formaPagamento: String(corpo?.formaPagamento ?? ""),
       descricaoPagamento: corpo?.descricaoPagamento ?? null,
       somenteVerificar: corpo?.acao === "verificar",
+      modo: corpo?.modo === "sefaz" ? "sefaz" : "simulacao",
     });
     return NextResponse.json(resultado);
   } catch (e) {

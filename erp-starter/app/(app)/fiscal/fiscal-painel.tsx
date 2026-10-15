@@ -19,7 +19,7 @@ import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
 import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
-import { NotaAcoes } from "@/components/nota-acoes";
+import { NotaAcoes, NotaStatusBadge } from "@/components/nota-acoes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -387,8 +387,8 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
     { titulo: "Vinculação com a SEFAZ-PR", descricao: "Certificado A1 e teste de conexão", feito: vinculado },
     {
       titulo: "Emissão em homologação",
-      descricao: "XML, assinatura e validação prontos (em simulação). Falta o envio real com o A1.",
-      feito: false,
+      descricao: "Montagem, assinatura, validação e envio à SEFAZ com o certificado A1",
+      feito: dados.notas.some((n) => !n.simulacao && n.status === "autorizada"),
       parcial: dados.notas.length > 0,
     },
     { titulo: "DANFE em PDF e XML", descricao: "DANFE gerado a partir do XML, com código de barras da chave", feito: true },
@@ -452,9 +452,9 @@ function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
                     Pedido #{n.pedidos?.numero_pedido} · {dataHora(n.criado_em)}
                   </p>
                 </div>
-                {n.simulacao ? <Badge variant="warning">Simulação</Badge> : <Badge variant="success">Autorizada</Badge>}
+                <NotaStatusBadge status={n.status} simulacao={n.simulacao} />
                 <span className="hidden w-24 text-right tabular-nums sm:inline">{formatarMoeda(n.valor_total)}</span>
-                <NotaAcoes id={n.id} />
+                <NotaAcoes id={n.id} autorizada={n.status === "autorizada"} />
               </li>
             ))}
           </ul>
