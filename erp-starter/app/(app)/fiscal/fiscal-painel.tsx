@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Circle,
+  Download,
+  FileText,
   FileKey2,
   Loader2,
   PlugZap,
@@ -16,7 +18,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
-import { formatarData, mascaraCpfCnpj } from "@/lib/format";
+import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -56,6 +58,16 @@ export type DadosFiscais = {
   };
   certificado: Certificado | null;
   consultas: Consulta[];
+  notas: {
+    id: number;
+    numero: number;
+    serie: number;
+    simulacao: boolean;
+    status: string;
+    valor_total: number;
+    criado_em: string;
+    pedidos: { numero_pedido: number; clientes: { nome_razao_social: string } | null } | null;
+  }[];
 };
 
 const UFS_SUPORTADAS = ["PR"];
@@ -371,9 +383,14 @@ function CardConexao({ dados }: { dados: DadosFiscais }) {
 // ---------- Etapas ----------
 function CardEtapas({ dados }: { dados: DadosFiscais }) {
   const vinculado = !!dados.certificado && dados.consultas.some((c) => c.sucesso);
-  const etapas = [
+  const etapas: { titulo: string; descricao: string; feito: boolean; parcial?: boolean }[] = [
     { titulo: "Vinculação com a SEFAZ-PR", descricao: "Certificado A1 e teste de conexão", feito: vinculado },
-    { titulo: "Emissão em homologação", descricao: "Montagem do XML, assinatura e autorização", feito: false },
+    {
+      titulo: "Emissão em homologação",
+      descricao: "XML, assinatura e validação prontos (em simulação). Falta o envio real com o A1.",
+      feito: false,
+      parcial: dados.notas.length > 0,
+    },
     { titulo: "DANFE em PDF e XML", descricao: "Geração do documento e armazenamento", feito: false },
     { titulo: "Eventos", descricao: "Cancelamento, carta de correção e inutilização", feito: false },
     { titulo: "Produção", descricao: "Liberar emissão com validade jurídica", feito: false },
@@ -389,13 +406,20 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
               <span
                 className={cn(
                   "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                  etapa.feito ? "bg-success text-white" : "bg-muted text-muted-foreground"
+                  etapa.feito
+                    ? "bg-success text-white"
+                    : etapa.parcial
+                      ? "bg-warning/20 text-warning-foreground"
+                      : "bg-muted text-muted-foreground"
                 )}
               >
                 {etapa.feito ? <CheckCircle2 className="size-3.5" /> : i + 1}
               </span>
               <div className="text-sm">
-                <p className={cn("font-medium", !etapa.feito && i > 0 && "text-muted-foreground")}>{etapa.titulo}</p>
+                <p className={cn("font-medium", !etapa.feito && !etapa.parcial && i > 0 && "text-muted-foreground")}>
+                  {etapa.titulo}
+                  {etapa.parcial && <Badge variant="warning" className="ml-2">Em simulação</Badge>}
+                </p>
                 <p className="text-xs text-muted-foreground">{etapa.descricao}</p>
               </div>
             </li>
@@ -406,11 +430,48 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
   );
 }
 
+// ---------- Notas emitidas ----------
+function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
+  return (
+    <Card>
+      <TituloCard icone={<FileText />} titulo="Notas emitidas" descricao="Últimas NF-e geradas (faturar pelo detalhe do pedido)." />
+      <CardContent className="mt-4">
+        {notas.length === 0 ? (
+          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Nenhuma nota ainda. Abra um pedido finalizado e clique em “Faturar NF-e”.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-xl border text-sm">
+            {notas.map((n) => (
+              <li key={n.id} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    NF-e {n.numero}/{n.serie} · {n.pedidos?.clientes?.nome_razao_social ?? "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Pedido #{n.pedidos?.numero_pedido} · {dataHora(n.criado_em)}
+                  </p>
+                </div>
+                {n.simulacao ? <Badge variant="warning">Simulação</Badge> : <Badge variant="success">Autorizada</Badge>}
+                <span className="hidden w-24 text-right tabular-nums sm:inline">{formatarMoeda(n.valor_total)}</span>
+                <Button variant="ghost" size="icon-sm" aria-label="Baixar XML" nativeButton={false} render={<a href={`/api/fiscal/nfe/${n.id}/xml`} />}>
+                  <Download />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function FiscalPainel({ dados }: { dados: DadosFiscais }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <CardConexao dados={dados} />
+        <CardNotas notas={dados.notas} />
         <CardEtapas dados={dados} />
       </div>
       <div className="space-y-4">
