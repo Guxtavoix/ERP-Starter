@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Pencil, Plus, Power, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { useEmpresaAtiva } from "@/lib/empresa-context";
-import { buscarCep, buscarCnpj } from "@/lib/consultas";
+import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
+import { avisoInscricao, buscarCep, buscarCnpj } from "@/lib/consultas";
 import { mascaraCep, mascaraCpfCnpj, mascaraTelefone, somenteDigitos } from "@/lib/format";
 import { ESTADOS, type Cliente } from "@/lib/tipos";
 import { PageHeader } from "@/components/page-header";
@@ -53,6 +53,8 @@ type Form = typeof FORM_VAZIO;
 
 export default function ClientesPage() {
   const { empresaId } = useEmpresaAtiva();
+  // Usuário comum só consulta; cadastro e edição ficam com os admins.
+  const podeEditar = useSessao().papel !== "usuario_comum";
   const supabase = useMemo(() => createClient(), []);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -132,20 +134,21 @@ export default function ClientesPage() {
   async function consultarCnpj() {
     setConsultandoCnpj(true);
     try {
-      const dados = await buscarCnpj(form.documento);
-      if (!dados) {
+      const resultado = await buscarCnpj(form.documento);
+      if (!resultado) {
         toast.error("CNPJ não encontrado.");
         return;
       }
       // Preenche só o que veio da consulta, sem apagar o que o usuário já digitou.
       setForm((f) => {
         const novo = { ...f };
-        for (const [campo, valor] of Object.entries(dados)) {
+        for (const [campo, valor] of Object.entries(resultado.dados)) {
           if (valor) novo[campo as keyof Form] = valor;
         }
         return novo;
       });
-      toast.success("Dados preenchidos a partir do CNPJ.");
+      const aviso = avisoInscricao(resultado);
+      toast[aviso.tipo](aviso.texto);
     } catch {
       toast.error("Não foi possível consultar o CNPJ agora.");
     } finally {
@@ -222,10 +225,12 @@ export default function ClientesPage() {
   return (
     <>
       <PageHeader titulo="Clientes" descricao="Pessoas e empresas para quem você vende.">
-        <Button onClick={abrirNovo}>
-          <Plus />
-          Novo cliente
-        </Button>
+        {podeEditar && (
+          <Button onClick={abrirNovo}>
+            <Plus />
+            Novo cliente
+          </Button>
+        )}
       </PageHeader>
 
       <Card className="overflow-hidden">
@@ -249,18 +254,18 @@ export default function ClientesPage() {
               <TableHead>Contato</TableHead>
               <TableHead>Cidade</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-12" />
+              {podeEditar && <TableHead className="w-12" />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {carregando ? (
-              <LinhasCarregando colunas={6} />
+              <LinhasCarregando colunas={podeEditar ? 6 : 5} />
             ) : filtrados.length === 0 ? (
               <LinhaVazia
-                colunas={6}
+                colunas={podeEditar ? 6 : 5}
                 icone={<Users />}
                 titulo={clientes.length ? "Nenhum cliente encontrado" : "Nenhum cliente cadastrado"}
-                descricao={clientes.length ? "Tente outra busca ou filtro." : "Clique em “Novo cliente” para começar."}
+                descricao={clientes.length ? "Tente outra busca ou filtro." : podeEditar ? "Clique em “Novo cliente” para começar." : "Peça a um administrador para cadastrar."}
               />
             ) : (
               filtrados.map((c) => (
@@ -283,19 +288,21 @@ export default function ClientesPage() {
                   <TableCell>
                     <AtivoBadge ativo={c.ativo} />
                   </TableCell>
-                  <TableCell className="pr-3">
-                    <RowActions
-                      acoes={[
-                        { label: "Editar", icone: <Pencil />, onClick: () => abrirEdicao(c) },
-                        {
-                          label: c.ativo === false ? "Ativar" : "Inativar",
-                          icone: <Power />,
-                          onClick: () => alternarAtivo(c),
-                          destrutiva: c.ativo !== false,
-                        },
-                      ]}
-                    />
-                  </TableCell>
+                  {podeEditar && (
+                    <TableCell className="pr-3">
+                      <RowActions
+                        acoes={[
+                          { label: "Editar", icone: <Pencil />, onClick: () => abrirEdicao(c) },
+                          {
+                            label: c.ativo === false ? "Ativar" : "Inativar",
+                            icone: <Power />,
+                            onClick: () => alternarAtivo(c),
+                            destrutiva: c.ativo !== false,
+                          },
+                        ]}
+                      />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}

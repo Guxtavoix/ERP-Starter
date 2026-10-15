@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { PedidoStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InicioUsuario } from "./inicio-usuario";
 
 export const metadata = { title: "Início" };
 
@@ -25,6 +26,18 @@ function inicioDoDia(data: Date) {
 export default async function InicioPage() {
   const { supabase, sessao } = await getSessao();
   const empresaId = sessao!.empresaId!;
+
+  // Usuário comum vê só o kanban de pedidos; indicadores ficam para os admins.
+  if (sessao!.papel === "usuario_comum") {
+    return (
+      <InicioUsuario
+        supabase={supabase}
+        empresaId={empresaId}
+        empresaNome={sessao!.empresaNome}
+        usuarioNome={sessao!.usuarioNome}
+      />
+    );
+  }
 
   const hoje = inicioDoDia(new Date());
   const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);

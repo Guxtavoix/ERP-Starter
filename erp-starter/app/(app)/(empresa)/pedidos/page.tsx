@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, Eye, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, Eye, Loader2, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { useEmpresaAtiva } from "@/lib/empresa-context";
-import { formatarData, formatarMoeda, formatarNumero, parseDecimal } from "@/lib/format";
-import { STATUS_PEDIDO, type Cliente, type ItemPedido, type Pedido, type Produto } from "@/lib/tipos";
+import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
+import { formatarData, formatarDataSimples, formatarMoeda, formatarNumero, hojeBrasil, parseDecimal } from "@/lib/format";
+import { STATUS_ABERTOS, STATUS_PEDIDO, type Cliente, type ItemPedido, type Pedido, type Produto } from "@/lib/tipos";
 import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PedidoStatusBadge } from "@/components/status-badge";
@@ -32,6 +32,8 @@ type Filtro = "todos" | (typeof STATUS_PEDIDO)[number];
 type ItemCarrinho = { produto: Produto; quantidade: number };
 
 const STATUS_OPCOES = Object.fromEntries(STATUS_PEDIDO.map((s) => [s, s]));
+// Na criação, o pedido só pode nascer aberto
+const STATUS_INICIAIS = Object.fromEntries(STATUS_ABERTOS.map((s) => [s, s]));
 
 // ---------- Busca de cliente (combobox simples) ----------
 function BuscaCliente({
@@ -114,6 +116,8 @@ function BuscaCliente({
 // ---------- Página ----------
 export default function PedidosPage() {
   const { empresaId } = useEmpresaAtiva();
+  // Usuário comum cria e finaliza pedidos; alterar status/cancelar fica com os admins.
+  const ehAdmin = useSessao().papel !== "usuario_comum";
   const supabase = useMemo(() => createClient(), []);
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -137,7 +141,9 @@ export default function PedidosPage() {
   const [desconto, setDesconto] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [status, setStatus] = useState<string>("Emitido");
+  const [dataEntrega, setDataEntrega] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [finalizando, setFinalizando] = useState(false);
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase
@@ -190,6 +196,19 @@ export default function PedidosPage() {
     carregar();
   }
 
+  async function finalizarPedido(pedido: Pedido) {
+    setFinalizando(true);
+    const { error } = await supabase.rpc("finalizar_pedido", { p_pedido_id: pedido.id });
+    setFinalizando(false);
+    if (error) {
+      toast.error("Não foi possível finalizar o pedido.", { description: error.message });
+      return;
+    }
+    toast.success(`Pedido nº ${pedido.numero_pedido} finalizado.`);
+    if (detalhe?.id === pedido.id) setDetalhe({ ...pedido, status: "Finalizado" });
+    carregar();
+  }
+
   // ----- Cadastro -----
   async function abrirNovo() {
     setCliente(null);
@@ -199,6 +218,7 @@ export default function PedidosPage() {
     setDesconto("");
     setObservacoes("");
     setStatus("Emitido");
+    setDataEntrega(hojeBrasil());
     setNovoAberto(true);
 
     const [c, p] = await Promise.all([
@@ -236,7 +256,7 @@ export default function PedidosPage() {
   const valorDesconto = Math.min(Math.max(parseDecimal(desconto) || 0, 0), subtotal);
   const total = subtotal - valorDesconto;
 
-  async function finalizar(e: React.FormEvent) {
+  async function criarPedido(e: React.FormEvent) {
     e.preventDefault();
     if (!cliente) {
       toast.error("Selecione um cliente.");
@@ -244,6 +264,10 @@ export default function PedidosPage() {
     }
     if (carrinho.length === 0) {
       toast.error("Adicione pelo menos um produto.");
+      return;
+    }
+    if (!dataEntrega) {
+      toast.error("Informe a data de entrega.");
       return;
     }
 
@@ -255,6 +279,7 @@ export default function PedidosPage() {
       p_desconto: valorDesconto,
       p_observacoes: observacoes.trim() || null,
       p_empresa_id: empresaId,
+      p_data_entrega: dataEntrega,
     });
     setSalvando(false);
 
@@ -298,7 +323,7 @@ export default function PedidosPage() {
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-4">Nº</TableHead>
               <TableHead>Cliente</TableHead>
-              <TableHead>Data</TableHead>
+              <TableHead>Entrega</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="w-12" />
@@ -319,7 +344,7 @@ export default function PedidosPage() {
                 <TableRow key={p.id} className="cursor-pointer" onClick={() => abrirDetalhe(p)}>
                   <TableCell className="pl-4 font-medium tabular-nums">#{p.numero_pedido}</TableCell>
                   <TableCell>{p.clientes?.nome_razao_social ?? "—"}</TableCell>
-                  <TableCell className="tabular-nums">{formatarData(p.data_criacao)}</TableCell>
+                  <TableCell className="tabular-nums">{formatarDataSimples(p.data_entrega)}</TableCell>
                   <TableCell>
                     <PedidoStatusBadge status={p.status} />
                   </TableCell>
@@ -328,7 +353,10 @@ export default function PedidosPage() {
                     <RowActions
                       acoes={[
                         { label: "Ver detalhes", icone: <Eye />, onClick: () => abrirDetalhe(p) },
-                        ...(p.status !== "Cancelado"
+                        ...(STATUS_ABERTOS.includes(p.status)
+                          ? [{ label: "Finalizar pedido", icone: <CheckCircle2 />, onClick: () => finalizarPedido(p) }]
+                          : []),
+                        ...(ehAdmin && p.status !== "Cancelado"
                           ? [{ label: "Cancelar pedido", icone: <Ban />, onClick: () => alterarStatus(p, "Cancelado"), destrutiva: true }]
                           : []),
                       ]}
@@ -352,7 +380,8 @@ export default function PedidosPage() {
                   <PedidoStatusBadge status={detalhe.status} />
                 </DialogTitle>
                 <DialogDescription>
-                  {detalhe.clientes?.nome_razao_social ?? "—"} · {formatarData(detalhe.data_criacao)}
+                  {detalhe.clientes?.nome_razao_social ?? "—"} · Criado em {formatarData(detalhe.data_criacao)} · Entrega{" "}
+                  {formatarDataSimples(detalhe.data_entrega)}
                 </DialogDescription>
               </DialogHeader>
 
@@ -398,16 +427,29 @@ export default function PedidosPage() {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <Label htmlFor="status_detalhe">Alterar status</Label>
-                <div className="sm:w-48">
-                  <SimpleSelect
-                    id="status_detalhe"
-                    value={detalhe.status}
-                    onChange={(v) => v && v !== detalhe.status && alterarStatus(detalhe, v)}
-                    opcoes={STATUS_OPCOES}
-                  />
-                </div>
+              <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                {ehAdmin ? (
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="status_detalhe" className="shrink-0">Status</Label>
+                    <div className="w-44">
+                      <SimpleSelect
+                        id="status_detalhe"
+                        value={detalhe.status}
+                        onChange={(v) => v && v !== detalhe.status && alterarStatus(detalhe, v)}
+                        opcoes={STATUS_OPCOES}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <span />
+                )}
+                {/* Futuro: "Faturar" (emissão de NF-e em PDF/XML) entra ao lado deste botão. */}
+                {STATUS_ABERTOS.includes(detalhe.status) && (
+                  <Button onClick={() => finalizarPedido(detalhe)} disabled={finalizando}>
+                    {finalizando ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                    Finalizar pedido
+                  </Button>
+                )}
               </div>
             </>
           )}
@@ -419,10 +461,10 @@ export default function PedidosPage() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Novo pedido</DialogTitle>
-            <DialogDescription>Escolha o cliente, adicione os produtos e finalize.</DialogDescription>
+            <DialogDescription>Escolha o cliente, adicione os produtos e defina a data de entrega.</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={finalizar} className="space-y-6">
+          <form onSubmit={criarPedido} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="cliente">Cliente *</Label>
               <BuscaCliente clientes={clientes} selecionado={cliente} onSelecionar={setCliente} />
@@ -489,16 +531,27 @@ export default function PedidosPage() {
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="data_entrega">Data de entrega *</Label>
+                <Input
+                  id="data_entrega"
+                  type="date"
+                  value={dataEntrega}
+                  min={hojeBrasil()}
+                  onChange={(e) => setDataEntrega(e.target.value)}
+                  required
+                />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
-                <SimpleSelect id="status" value={status} onChange={setStatus} opcoes={STATUS_OPCOES} />
+                <SimpleSelect id="status" value={status} onChange={setStatus} opcoes={STATUS_INICIAIS} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="desconto">Desconto (R$)</Label>
                 <Input id="desconto" inputMode="decimal" placeholder="0,00" value={desconto} onChange={(e) => setDesconto(e.target.value)} />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2 sm:col-span-3">
                 <Label htmlFor="observacoes">Observações</Label>
                 <Textarea id="observacoes" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} placeholder="Prazo de entrega, forma de pagamento..." />
               </div>
@@ -516,7 +569,7 @@ export default function PedidosPage() {
               </Button>
               <Button type="submit" disabled={salvando}>
                 {salvando && <Loader2 className="animate-spin" />}
-                Finalizar pedido
+                Criar pedido
               </Button>
             </DialogFooter>
           </form>

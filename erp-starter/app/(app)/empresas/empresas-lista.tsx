@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Building2, Loader2, Pencil, Plus, Power, Search } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { buscarCep, buscarCnpj } from "@/lib/consultas";
+import { avisoInscricao, buscarCep, buscarCnpj } from "@/lib/consultas";
 import { mascaraCep, mascaraCpfCnpj, somenteDigitos } from "@/lib/format";
 import { ESTADOS, REGIMES_TRIBUTARIOS, type Empresa } from "@/lib/tipos";
 import { PageHeader } from "@/components/page-header";
@@ -120,11 +120,12 @@ export function EmpresasLista() {
   async function consultarCnpj() {
     setConsultando(true);
     try {
-      const dados = await buscarCnpj(form.cnpj);
-      if (!dados) {
+      const resultado = await buscarCnpj(form.cnpj);
+      if (!resultado) {
         toast.error("CNPJ não encontrado.");
         return;
       }
+      const { dados } = resultado;
       setForm((f) => ({
         ...f,
         razao_social: dados.nome_razao_social || f.razao_social,
@@ -139,7 +140,8 @@ export function EmpresasLista() {
         estado: dados.estado || f.estado,
         codigo_municipio: dados.codigo_municipio || f.codigo_municipio,
       }));
-      toast.success("Dados preenchidos a partir do CNPJ.");
+      const aviso = avisoInscricao(resultado);
+      toast[aviso.tipo](aviso.texto);
     } catch {
       toast.error("Não foi possível consultar o CNPJ agora.");
     } finally {

@@ -46,6 +46,8 @@ export type Pedido = {
   observacoes: string | null;
   status_nfe: string | null;
   data_criacao: string;
+  data_entrega: string | null;
+  data_finalizacao: string | null;
   clientes?: { nome_razao_social: string } | null;
 };
 
@@ -96,7 +98,10 @@ export const REGIMES_TRIBUTARIOS: Record<string, string> = {
   "Lucro Real": "Lucro Real",
 };
 
-export const STATUS_PEDIDO = ["Emitido", "Em andamento", "Concluído", "Cancelado"] as const;
+export const STATUS_PEDIDO = ["Emitido", "Em andamento", "Finalizado", "Cancelado"] as const;
+
+// Status em que o pedido ainda está "aberto" (aparece no kanban e pode ser finalizado)
+export const STATUS_ABERTOS = ["Emitido", "Em andamento"];
 
 export const UNIDADES: Record<string, string> = {
   UN: "Unidade",

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Package, Pencil, Plus, Power } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { useEmpresaAtiva } from "@/lib/empresa-context";
+import { useEmpresaAtiva, useSessao } from "@/lib/empresa-context";
 import { formatarMoeda, parseDecimal, somenteDigitos } from "@/lib/format";
 import { UNIDADES, type Produto } from "@/lib/tipos";
 import { PageHeader } from "@/components/page-header";
@@ -43,6 +43,8 @@ const FORM_VAZIO: Form = { nome: "", descricao: "", preco: "", unidade: "UN", nc
 
 export default function ProdutosPage() {
   const { empresaId } = useEmpresaAtiva();
+  // Usuário comum só consulta; cadastro e edição ficam com os admins.
+  const podeEditar = useSessao().papel !== "usuario_comum";
   const supabase = useMemo(() => createClient(), []);
 
   const [produtos, setProdutos] = useState<Produto[]>([]);
@@ -151,10 +153,12 @@ export default function ProdutosPage() {
   return (
     <>
       <PageHeader titulo="Produtos" descricao="Catálogo de produtos e serviços vendidos pela empresa.">
-        <Button onClick={abrirNovo}>
-          <Plus />
-          Novo produto
-        </Button>
+        {podeEditar && (
+          <Button onClick={abrirNovo}>
+            <Plus />
+            Novo produto
+          </Button>
+        )}
       </PageHeader>
 
       <Card className="overflow-hidden">
@@ -178,18 +182,18 @@ export default function ProdutosPage() {
               <TableHead>NCM</TableHead>
               <TableHead className="text-right">Preço</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="w-12" />
+              {podeEditar && <TableHead className="w-12" />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {carregando ? (
-              <LinhasCarregando colunas={6} />
+              <LinhasCarregando colunas={podeEditar ? 6 : 5} />
             ) : filtrados.length === 0 ? (
               <LinhaVazia
-                colunas={6}
+                colunas={podeEditar ? 6 : 5}
                 icone={<Package />}
                 titulo={produtos.length ? "Nenhum produto encontrado" : "Nenhum produto cadastrado"}
-                descricao={produtos.length ? "Tente outra busca ou filtro." : "Clique em “Novo produto” para começar."}
+                descricao={produtos.length ? "Tente outra busca ou filtro." : podeEditar ? "Clique em “Novo produto” para começar." : "Peça a um administrador para cadastrar."}
               />
             ) : (
               filtrados.map((produto) => (
@@ -206,19 +210,21 @@ export default function ProdutosPage() {
                   <TableCell>
                     <AtivoBadge ativo={produto.ativo} />
                   </TableCell>
-                  <TableCell className="pr-3">
-                    <RowActions
-                      acoes={[
-                        { label: "Editar", icone: <Pencil />, onClick: () => abrirEdicao(produto) },
-                        {
-                          label: produto.ativo === false ? "Ativar" : "Inativar",
-                          icone: <Power />,
-                          onClick: () => alternarAtivo(produto),
-                          destrutiva: produto.ativo !== false,
-                        },
-                      ]}
-                    />
-                  </TableCell>
+                  {podeEditar && (
+                    <TableCell className="pr-3">
+                      <RowActions
+                        acoes={[
+                          { label: "Editar", icone: <Pencil />, onClick: () => abrirEdicao(produto) },
+                          {
+                            label: produto.ativo === false ? "Ativar" : "Inativar",
+                            icone: <Power />,
+                            onClick: () => alternarAtivo(produto),
+                            destrutiva: produto.ativo !== false,
+                          },
+                        ]}
+                      />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}

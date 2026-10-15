@@ -11,7 +11,7 @@ export function AtivoBadge({ ativo }: { ativo: boolean | null }) {
 const VARIANTE_PEDIDO: Record<string, "default" | "warning" | "success" | "destructive" | "neutral"> = {
   Emitido: "default",
   "Em andamento": "warning",
-  Concluído: "success",
+  Finalizado: "success",
   Cancelado: "destructive",
 };
 

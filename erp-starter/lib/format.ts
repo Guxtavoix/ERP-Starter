@@ -17,6 +17,19 @@ export function formatarData(valor: string | null | undefined) {
   return Number.isNaN(data.getTime()) ? "—" : data.toLocaleDateString("pt-BR");
 }
 
+// Data no formato "YYYY-MM-DD" (coluna date) → "dd/mm/aaaa", sem conversão de fuso.
+export function formatarDataSimples(valor: string | null | undefined) {
+  if (!valor) return "—";
+  const [ano, mes, dia] = valor.slice(0, 10).split("-");
+  return `${dia}/${mes}/${ano}`;
+}
+
+// "Hoje" no fuso de Brasília, como "YYYY-MM-DD" (o servidor pode rodar em UTC).
+export function hojeBrasil(deslocamentoDias = 0) {
+  const data = new Date(Date.now() + deslocamentoDias * 86_400_000);
+  return data.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
 export function formatarNumero(valor: unknown) {
   const numero = Number(valor);
   return Number.isFinite(numero) ? numero.toLocaleString("pt-BR") : "—";

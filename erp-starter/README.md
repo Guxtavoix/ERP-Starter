@@ -42,14 +42,15 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 
 - `20261015_01_base_app.sql`: RPC `criar_pedido` (grava pedido + itens numa transação) e coluna `pedidos.observacoes`.
 - `20261015_02_papeis_e_rls.sql`: cadeia de permissões e RLS por papel/empresa.
+- `20261015_03_entrega_finalizacao.sql`: data de entrega, RPC `finalizar_pedido` e cadastros restritos aos admins.
 
 ## Permissões
 
 | Papel (`usuarios.role`) | Pode                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------- |
 | `admin_erp`             | Admin master: todas as empresas (troca a "empresa ativa" na sidebar) e todos os usuários |
-| `admin_empresa`         | Dados e usuários da própria empresa                                             |
-| `usuario_comum`         | Clientes, produtos e pedidos da própria empresa                                 |
+| `admin_empresa`         | Dados e usuários da própria empresa: cadastra clientes/produtos, altera e cancela pedidos |
+| `usuario_comum`         | Tela inicial em kanban; consulta clientes/produtos; cria e finaliza pedidos     |
 
 - O isolamento é garantido no banco (RLS), não só nas telas.
 - Logins são criados/alterados pela Edge Function [`gerenciar-usuarios`](supabase/functions/gerenciar-usuarios/index.ts),
