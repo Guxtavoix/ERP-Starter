@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileCheck2, FlaskConical, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileCheck2, FlaskConical, Loader2, Printer, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { formatarMoeda } from "@/lib/format";
 import { FORMAS_PAGAMENTO } from "@/lib/fiscal/nfe/constantes";
@@ -146,9 +146,13 @@ export function FaturarNfeDialog({
               <Button variant="outline" onClick={onFechar}>
                 Fechar
               </Button>
-              <Button nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/xml`} />}>
+              <Button variant="outline" nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/xml`} />}>
                 <Download />
                 Baixar XML
+              </Button>
+              <Button nativeButton={false} render={<a href={`/api/fiscal/nfe/${nota.id}/danfe`} target="_blank" rel="noopener" />}>
+                <Printer />
+                Abrir DANFE
               </Button>
             </DialogFooter>
           </div>
