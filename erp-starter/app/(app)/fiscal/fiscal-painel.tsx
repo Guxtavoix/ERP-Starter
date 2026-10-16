@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Circle,
+  Download,
+  Hash,
   FileText,
   FileKey2,
   Loader2,
@@ -19,7 +21,8 @@ import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
 import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
-import { NotaAcoes, NotaStatusBadge } from "@/components/nota-acoes";
+import { NotaAcoes, NotaEventos, NotaStatusBadge } from "@/components/nota-acoes";
+import { EventoNfeDialog, type NotaParaEvento, type TipoEventoNfe } from "@/components/evento-nfe-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -55,6 +58,7 @@ export type DadosFiscais = {
     ambiente_nfe: number;
     serie_nfe: number;
     proxima_nfe: number;
+    proxima_nfe_homologacao: number;
   };
   certificado: Certificado | null;
   consultas: Consulta[];
@@ -67,6 +71,20 @@ export type DadosFiscais = {
     valor_total: number;
     criado_em: string;
     pedidos: { numero_pedido: number; clientes: { nome_razao_social: string } | null } | null;
+    nfe_eventos: { id: number; tipo: string; sequencia: number; status: string; simulacao: boolean }[];
+  }[];
+  inutilizacoes: {
+    id: number;
+    serie: number;
+    numero_inicial: number;
+    numero_final: number;
+    justificativa: string;
+    status: string;
+    c_stat: string | null;
+    x_motivo: string | null;
+    protocolo: string | null;
+    simulacao: boolean;
+    criado_em: string;
   }[];
 };
 
@@ -392,7 +410,14 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
       parcial: dados.notas.length > 0,
     },
     { titulo: "DANFE em PDF e XML", descricao: "DANFE gerado a partir do XML, com código de barras da chave", feito: true },
-    { titulo: "Eventos", descricao: "Cancelamento, carta de correção e inutilização", feito: false },
+    {
+      titulo: "Eventos",
+      descricao: "Cancelamento, carta de correção e inutilização",
+      feito:
+        dados.notas.some((n) => (n.nfe_eventos ?? []).some((e) => !e.simulacao && e.status === "registrado")) ||
+        dados.inutilizacoes.some((i) => !i.simulacao && i.status === "homologada"),
+      parcial: dados.notas.some((n) => (n.nfe_eventos ?? []).length > 0) || dados.inutilizacoes.length > 0,
+    },
     { titulo: "Produção", descricao: "Liberar emissão com validade jurídica", feito: false },
   ];
 
@@ -432,6 +457,8 @@ function CardEtapas({ dados }: { dados: DadosFiscais }) {
 
 // ---------- Notas emitidas ----------
 function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
+  const router = useRouter();
+  const [evento, setEvento] = useState<{ nota: NotaParaEvento; tipo: TipoEventoNfe } | null>(null);
   return (
     <Card>
       <TituloCard icone={<FileText />} titulo="Notas emitidas" descricao="Últimas NF-e geradas (faturar pelo detalhe do pedido)." />
@@ -443,7 +470,7 @@ function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
         ) : (
           <ul className="divide-y rounded-xl border text-sm">
             {notas.map((n) => (
-              <li key={n.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={n.id} className="flex items-start gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
                     NF-e {n.numero}/{n.serie} · {n.pedidos?.clientes?.nome_razao_social ?? "—"}
@@ -451,10 +478,164 @@ function CardNotas({ notas }: { notas: DadosFiscais["notas"] }) {
                   <p className="text-xs text-muted-foreground">
                     Pedido #{n.pedidos?.numero_pedido} · {dataHora(n.criado_em)}
                   </p>
+                  <NotaEventos eventos={n.nfe_eventos ?? []} />
                 </div>
                 <NotaStatusBadge status={n.status} simulacao={n.simulacao} />
                 <span className="hidden w-24 text-right tabular-nums sm:inline">{formatarMoeda(n.valor_total)}</span>
-                <NotaAcoes id={n.id} autorizada={n.status === "autorizada"} />
+                <NotaAcoes id={n.id} status={n.status} onEvento={(tipo) => setEvento({ nota: n, tipo })} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+      <EventoNfeDialog
+        nota={evento?.nota ?? null}
+        tipo={evento?.tipo ?? "cce"}
+        onFechar={() => setEvento(null)}
+        onRegistrado={() => router.refresh()}
+      />
+    </Card>
+  );
+}
+
+// ---------- Inutilização de numeração ----------
+function CardInutilizacao({ dados }: { dados: DadosFiscais }) {
+  const router = useRouter();
+  const { empresa, inutilizacoes, certificado } = dados;
+  const proximo = empresa.ambiente_nfe === 1 ? empresa.proxima_nfe : empresa.proxima_nfe_homologacao;
+  const [modo, setModo] = useState<"sefaz" | "simulacao">(certificado ? "sefaz" : "simulacao");
+  const [serie, setSerie] = useState(String(empresa.serie_nfe));
+  const [inicial, setInicial] = useState("");
+  const [final, setFinal] = useState("");
+  const [justificativa, setJustificativa] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function inutilizar(e: React.FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    const resposta = await fetch("/api/fiscal/inutilizacao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        serie: Number(serie),
+        numeroInicial: Number(inicial),
+        numeroFinal: Number(final || inicial),
+        justificativa,
+        modo,
+      }),
+    });
+    const json = await resposta.json().catch(() => ({}));
+    setEnviando(false);
+    if (!resposta.ok) {
+      toast.error(json.error ?? "Não foi possível inutilizar.");
+      return;
+    }
+    const r = json.inutilizacao;
+    if (r.status === "homologada") toast.success(`Numeração ${r.numero_inicial} a ${r.numero_final} inutilizada.`);
+    else toast.error(`SEFAZ: ${r.c_stat ?? ""} ${r.x_motivo ?? ""}`);
+    setInicial("");
+    setFinal("");
+    setJustificativa("");
+    router.refresh();
+  }
+
+  const tamanho = justificativa.trim().length;
+
+  return (
+    <Card>
+      <TituloCard
+        icone={<Hash />}
+        titulo="Inutilizar numeração"
+        descricao="Informa à SEFAZ números que foram pulados e nunca serão usados (ex.: falha antes do envio)."
+      />
+      <CardContent className="mt-4 space-y-4">
+        <form onSubmit={inutilizar} className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="inut_serie">Série</Label>
+              <Input id="inut_serie" inputMode="numeric" value={serie} onChange={(e) => setSerie(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="inut_ini">Nº inicial</Label>
+              <Input id="inut_ini" inputMode="numeric" value={inicial} onChange={(e) => setInicial(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="inut_fim">Nº final</Label>
+              <Input id="inut_fim" inputMode="numeric" value={final} onChange={(e) => setFinal(e.target.value)} placeholder={inicial || "igual"} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="inut_just">Justificativa</Label>
+            <Input
+              id="inut_just"
+              value={justificativa}
+              maxLength={255}
+              onChange={(e) => setJustificativa(e.target.value)}
+              placeholder="Ex.: Numeração pulada por falha de comunicação"
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              Mínimo 15 caracteres ({tamanho}/255). Só números menores que o próximo a emitir ({proximo}).
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex rounded-full bg-muted p-0.5 text-sm" role="radiogroup" aria-label="Modo">
+              {(["sefaz", "simulacao"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === m}
+                  disabled={m === "sefaz" && !certificado}
+                  onClick={() => setModo(m)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-muted-foreground disabled:opacity-40",
+                    modo === m && "bg-background font-medium text-foreground shadow-xs"
+                  )}
+                >
+                  {m === "sefaz" ? "Enviar à SEFAZ" : "Simular"}
+                </button>
+              ))}
+            </div>
+            <Button type="submit" variant="outline" disabled={enviando || !inicial || tamanho < 15}>
+              {enviando ? <Loader2 className="animate-spin" /> : <Hash />}
+              Inutilizar
+            </Button>
+          </div>
+        </form>
+
+        {inutilizacoes.length > 0 && (
+          <ul className="divide-y rounded-xl border text-sm">
+            {inutilizacoes.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium tabular-nums">
+                    Série {i.serie} · nº {i.numero_inicial}
+                    {i.numero_final !== i.numero_inicial && ` a ${i.numero_final}`}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground" title={i.x_motivo ?? ""}>
+                    {i.c_stat && `${i.c_stat} - `}
+                    {i.x_motivo} · {dataHora(i.criado_em)}
+                  </p>
+                </div>
+                {i.simulacao && <Badge variant="warning">Simulação</Badge>}
+                {i.status === "homologada" ? (
+                  <Badge variant="success">Homologada</Badge>
+                ) : i.status === "pendente" ? (
+                  <Badge variant="warning">Pendente</Badge>
+                ) : (
+                  <Badge variant="destructive">Rejeitada</Badge>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  title="XML"
+                  aria-label="Baixar XML da inutilização"
+                  nativeButton={false}
+                  render={<a href={`/api/fiscal/documento/inutilizacao/${i.id}`} />}
+                >
+                  <Download />
+                </Button>
               </li>
             ))}
           </ul>
@@ -470,6 +651,7 @@ export function FiscalPainel({ dados }: { dados: DadosFiscais }) {
       <div className="space-y-4 lg:col-span-2">
         <CardConexao dados={dados} />
         <CardNotas notas={dados.notas} />
+        <CardInutilizacao dados={dados} />
         <CardEtapas dados={dados} />
       </div>
       <div className="space-y-4">

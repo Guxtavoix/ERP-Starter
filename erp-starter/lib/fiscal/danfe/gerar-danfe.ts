@@ -296,9 +296,13 @@ function quadroIdentificacao(folha: Folha, d: DadosDanfe, top: number, pagina: n
   return top + H;
 }
 
-function marcaDagua(folha: Folha, simulacao: boolean, ambiente: number) {
-  if (!simulacao && ambiente === 1) return;
-  const linhas = simulacao ? ["SIMULAÇÃO", "SEM VALOR FISCAL"] : ["SEM VALOR FISCAL"];
+function marcaDagua(folha: Folha, simulacao: boolean, ambiente: number, cancelada: boolean) {
+  if (!simulacao && !cancelada && ambiente === 1) return;
+  const linhas = cancelada
+    ? ["NF-e CANCELADA", ...(simulacao || ambiente === 2 ? ["SEM VALOR FISCAL"] : [])]
+    : simulacao
+      ? ["SIMULAÇÃO", "SEM VALOR FISCAL"]
+      : ["SEM VALOR FISCAL"];
   linhas.forEach((t, i) => {
     const tam = 54;
     const w = folha.f.negrito.widthOfTextAtSize(t, tam);
@@ -311,7 +315,7 @@ function marcaDagua(folha: Folha, simulacao: boolean, ambiente: number) {
 }
 
 // ---------- documento ----------
-export async function gerarDanfe(d: DadosDanfe, opcoes: { simulacao: boolean }) {
+export async function gerarDanfe(d: DadosDanfe, opcoes: { simulacao: boolean; cancelada?: boolean }) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`DANFE NF-e ${d.numero} - ${d.chave}`);
   pdf.setProducer("ERP Starter");
@@ -345,7 +349,7 @@ export async function gerarDanfe(d: DadosDanfe, opcoes: { simulacao: boolean }) 
 
   paginas.forEach((itensPagina, indice) => {
     const folha = new Folha(pdf.addPage([A4.largura, A4.altura]), f);
-    marcaDagua(folha, opcoes.simulacao, d.ambiente);
+    marcaDagua(folha, opcoes.simulacao, d.ambiente, !!opcoes.cancelada);
     const numeroFolha = indice + 1;
 
     if (indice > 0) {
