@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import type { Papel } from "@/lib/papeis";
 import type { Sessao } from "@/lib/empresa-context";
+import type { MinhaAssinatura } from "@/lib/assinatura";
 
 export const COOKIE_EMPRESA_ATIVA = "empresa_ativa";
 
@@ -21,16 +22,24 @@ export const getSessao = cache(async () => {
 
   if (!user) return { supabase, user: null, sessao: null, motivo: "sem_login" as const };
 
-  const { data: perfil } = await supabase
-    .from("usuarios")
-    .select("nome, role, ativo, empresa_id, empresas(id, nome_fantasia, razao_social)")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: perfil }, { data: assinaturaDados }] = await Promise.all([
+    supabase
+      .from("usuarios")
+      .select("nome, role, ativo, empresa_id, empresas(id, nome_fantasia, razao_social)")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase.rpc("minha_assinatura"),
+  ]);
 
   if (!perfil) return { supabase, user, sessao: null, motivo: "sem_perfil" as const };
   if (!perfil.ativo) return { supabase, user, sessao: null, motivo: "inativo" as const };
 
   const papel = perfil.role as Papel;
+  // O admin master não tem assinatura; empresa bloqueada nem consegue ler os próprios dados.
+  const assinatura = papel === "admin_erp" ? null : ((assinaturaDados as MinhaAssinatura | null) ?? null);
+  if (assinatura?.fase === "bloqueada") {
+    return { supabase, user, sessao: null, motivo: "bloqueada" as const, assinatura };
+  }
   let empresas: { id: string; nome: string }[] = [];
   let empresa: { id: string; nome: string } | null = null;
 
@@ -57,6 +66,7 @@ export const getSessao = cache(async () => {
     empresaId: empresa?.id ?? null,
     empresaNome: empresa?.nome ?? null,
     empresas,
+    assinatura,
   };
 
   return { supabase, user, sessao, motivo: null };

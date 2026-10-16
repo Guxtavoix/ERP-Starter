@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { cn } from "cn";
 import {
+  BadgeDollarSign,
   Boxes,
   Building2,
   Columns3,
@@ -48,6 +49,7 @@ function navPrincipal(papel: Papel): ItemNav[] {
 function navAdmin(papel: Papel): ItemNav[] {
   return [
     ...(podeGerenciarEmpresas(papel) ? [{ href: "/empresas", label: "Empresas", icon: Building2 }] : []),
+    ...(podeGerenciarEmpresas(papel) ? [{ href: "/assinaturas", label: "Assinaturas", icon: BadgeDollarSign }] : []),
     ...(podeGerenciarUsuarios(papel) ? [{ href: "/usuarios", label: "Usuários", icon: UserCog }] : []),
     ...(podeGerenciarUsuarios(papel) ? [{ href: "/fiscal", label: "Fiscal · NF-e", icon: Receipt }] : []),
   ];
