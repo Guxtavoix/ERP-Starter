@@ -49,6 +49,17 @@ export type MinhaAssinatura = {
   recursos: Recurso[] | null;
 };
 
+// Acessos incluídos no plano + extras contratados, e quantos estão em uso (função meus_limites)
+export type LimitesEmpresa = {
+  admins_limite: number;
+  usuarios_limite: number;
+  admins_usados: number;
+  usuarios_usados: number;
+  admins_extras: number;
+  usuarios_extras: number;
+  preco_extra: number;
+};
+
 export type Plano = {
   id: number;
   nome: string;
@@ -60,6 +71,9 @@ export type Plano = {
   recursos: Recurso[];
   destaque: boolean;
   ordem: number;
+  limite_admins: number;
+  limite_usuarios: number;
+  preco_usuario_extra: number;
 };
 
 export type Assinatura = {
@@ -73,6 +87,8 @@ export type Assinatura = {
   dias_somente_leitura: number;
   suspensa: boolean;
   observacoes: string | null;
+  admins_extras: number;
+  usuarios_extras: number;
 };
 
 export type Pagamento = {
@@ -117,6 +133,13 @@ export function precoPlano(plano: Plano | undefined, periodicidade: Periodicidad
   return Number(
     periodicidade === "anual" ? plano.preco_anual : periodicidade === "trimestral" ? plano.preco_trimestral : plano.preco_mensal
   );
+}
+
+// Valor sugerido do período: plano + acessos extras (preço extra é mensal)
+export function valorAssinatura(plano: Plano | undefined, periodicidade: Periodicidade, extras: number) {
+  const base = precoPlano(plano, periodicidade);
+  if (!plano) return base;
+  return Math.round((base + extras * Number(plano.preco_usuario_extra) * MESES_PERIODO[periodicidade]) * 100) / 100;
 }
 
 // Mesma regra de fase_assinatura() no banco, para a tela do admin master.

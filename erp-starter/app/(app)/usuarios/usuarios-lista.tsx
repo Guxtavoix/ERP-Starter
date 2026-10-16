@@ -5,7 +5,8 @@ import { Copy, KeyRound, Loader2, Pencil, Plus, Power, RefreshCw, UserCog } from
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useSessao } from "@/lib/empresa-context";
-import { formatarData } from "@/lib/format";
+import { formatarData, formatarMoeda } from "@/lib/format";
+import type { LimitesEmpresa } from "@/lib/assinatura";
 import { PAPEIS, type Papel } from "@/lib/papeis";
 import { gerarSenha, gerenciarUsuario } from "@/lib/usuarios-api";
 import type { Usuario } from "@/lib/tipos";
@@ -74,6 +75,10 @@ export function UsuariosLista() {
   const [form, setForm] = useState(FORM_VAZIO);
   const [salvando, setSalvando] = useState(false);
 
+  // Acessos do plano: da empresa ativa (faixa no topo) e da empresa escolhida no formulário
+  const [limites, setLimites] = useState<LimitesEmpresa | null>(null);
+  const [limitesForm, setLimitesForm] = useState<LimitesEmpresa | null>(null);
+
   const [senhaDe, setSenhaDe] = useState<Usuario | null>(null);
   const [novaSenha, setNovaSenha] = useState("");
 
@@ -84,8 +89,24 @@ export function UsuariosLista() {
       .order("nome");
     if (error) toast.error("Não foi possível carregar os usuários.", { description: error.message });
     else setUsuarios((data as Usuario[]) ?? []);
+    if (sessao.empresaId) {
+      const { data: lim } = await supabase.rpc("meus_limites", { p_empresa: sessao.empresaId });
+      setLimites((lim as LimitesEmpresa | null) ?? null);
+    }
     setCarregando(false);
-  }, [supabase]);
+  }, [supabase, sessao.empresaId]);
+
+  // Limites da empresa do formulário (o admin master pode criar para outra empresa)
+  useEffect(() => {
+    if (!dialogAberto || !form.empresa_id) return;
+    let ativo = true;
+    supabase.rpc("meus_limites", { p_empresa: form.empresa_id }).then(({ data }) => {
+      if (ativo) setLimitesForm((data as LimitesEmpresa | null) ?? null);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [supabase, dialogAberto, form.empresa_id, usuarios]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial
@@ -177,6 +198,16 @@ export function UsuariosLista() {
   }
 
   const editandoProprio = editando?.id === sessao.usuarioId;
+
+  // Ocupa uma vaga nova? (criar, ou trocar o papel de um usuário ativo)
+  const precisaVaga = form.role !== "admin_erp" && (!editando || (editando.ativo && editando.role !== form.role));
+  const limiteForm =
+    limitesForm && form.role !== "admin_erp"
+      ? form.role === "admin_empresa"
+        ? { usados: limitesForm.admins_usados, limite: limitesForm.admins_limite, nome: "administrador(es)" }
+        : { usados: limitesForm.usuarios_usados, limite: limitesForm.usuarios_limite, nome: "usuário(s)" }
+      : null;
+  const semVaga = precisaVaga && !!limiteForm && limiteForm.usados >= limiteForm.limite;
   const colunas = ehMaster ? 6 : 5;
 
   return (
@@ -190,6 +221,21 @@ export function UsuariosLista() {
           Novo usuário
         </Button>
       </PageHeader>
+
+      {limites && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border bg-card px-4 py-3 text-sm">
+          <span>
+            Administradores: <strong className="tabular-nums">{limites.admins_usados} de {limites.admins_limite}</strong>
+          </span>
+          <span>
+            Usuários: <strong className="tabular-nums">{limites.usuarios_usados} de {limites.usuarios_limite}</strong>
+          </span>
+          <span className="text-muted-foreground">
+            {ehMaster ? `Na empresa ativa (${sessao.empresaNome}). ` : ""}Acesso extra: {formatarMoeda(limites.preco_extra)} por mês cada.
+            Usuários desativados não contam.
+          </span>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <ListToolbar
@@ -339,11 +385,19 @@ export function UsuariosLista() {
               </p>
             </Secao>
 
+            {semVaga && limiteForm && limitesForm && (
+              <p role="alert" className="rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm">
+                O plano desta empresa inclui {limiteForm.limite} {limiteForm.nome} e todos estão em uso. Desative alguém que não usa
+                mais o sistema ou {ehMaster ? "adicione um acesso extra em Assinaturas" : "fale com o administrador do ERP para contratar um acesso extra"}{" "}
+                ({formatarMoeda(limitesForm.preco_extra)} por mês).
+              </p>
+            )}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogAberto(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={salvando}>
+              <Button type="submit" disabled={salvando || semVaga}>
                 {salvando && <Loader2 className="animate-spin" />}
                 {editando ? "Salvar alterações" : "Criar usuário"}
               </Button>

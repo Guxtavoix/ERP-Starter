@@ -14,6 +14,7 @@ import {
   PERIODICIDADES,
   faseDe,
   precoPlano,
+  valorAssinatura,
   type Assinatura,
   type FaseAssinatura,
   type Pagamento,
@@ -185,7 +186,10 @@ export function AssinaturasPainel({ hoje, empresas, planos, assinaturas, pagamen
                     {a ? (
                       <>
                         <p>{(a.plano_id && planoPorId.get(a.plano_id)?.nome) || "—"}</p>
-                        <p className="text-xs text-muted-foreground">{PERIODICIDADES[a.periodicidade]}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {PERIODICIDADES[a.periodicidade]}
+                          {a.admins_extras + a.usuarios_extras > 0 && ` · +${a.admins_extras + a.usuarios_extras} acesso(s) extra(s)`}
+                        </p>
                       </>
                     ) : (
                       <span className="text-muted-foreground">Sem assinatura</span>
@@ -340,7 +344,8 @@ function PagamentoForm({
   const router = useRouter();
   const plano = planos.find((p) => p.id === assinatura.plano_id);
   const [periodicidade, setPeriodicidade] = useState<Periodicidade>(assinatura.periodicidade);
-  const [valor, setValor] = useState(decimal(precoPlano(plano, assinatura.periodicidade) || assinatura.valor));
+  const extras = assinatura.admins_extras + assinatura.usuarios_extras;
+  const [valor, setValor] = useState(decimal(valorAssinatura(plano, assinatura.periodicidade, extras) || assinatura.valor));
   const [forma, setForma] = useState("pix");
   const [pagoEm, setPagoEm] = useState(hoje);
   const [observacoes, setObservacoes] = useState("");
@@ -352,7 +357,7 @@ function PagamentoForm({
 
   function trocarPeriodicidade(p: string) {
     setPeriodicidade(p as Periodicidade);
-    const preco = precoPlano(plano, p as Periodicidade);
+    const preco = valorAssinatura(plano, p as Periodicidade, extras);
     if (preco) setValor(decimal(preco));
   }
 
@@ -474,13 +479,17 @@ function AssinaturaForm({
   const [teste, setTeste] = useState(a?.teste ?? true);
   const [tolerancia, setTolerancia] = useState(String(a?.dias_tolerancia ?? 5));
   const [leitura, setLeitura] = useState(String(a?.dias_somente_leitura ?? 30));
+  const [adminsExtras, setAdminsExtras] = useState(String(a?.admins_extras ?? 0));
+  const [usuariosExtras, setUsuariosExtras] = useState(String(a?.usuarios_extras ?? 0));
+  const planoAtual = planos.find((p) => String(p.id) === planoId);
+  const totalExtras = (Number(adminsExtras) || 0) + (Number(usuariosExtras) || 0);
   const [observacoes, setObservacoes] = useState(a?.observacoes ?? "");
   const [salvando, setSalvando] = useState(false);
 
   const opcoesPlanos = Object.fromEntries(planos.filter((p) => p.ativo || String(p.id) === planoId).map((p) => [String(p.id), p.nome]));
 
-  function sugerirValor(id: string, per: Periodicidade) {
-    const preco = precoPlano(planos.find((p) => String(p.id) === id), per);
+  function sugerirValor(id: string, per: Periodicidade, extras = totalExtras) {
+    const preco = valorAssinatura(planos.find((p) => String(p.id) === id), per, extras);
     if (preco) setValor(decimal(preco));
   }
 
@@ -503,6 +512,8 @@ function AssinaturaForm({
         teste,
         dias_tolerancia: Number(tolerancia) || 0,
         dias_somente_leitura: Number(leitura) || 0,
+        admins_extras: Number(adminsExtras) || 0,
+        usuarios_extras: Number(usuariosExtras) || 0,
         observacoes: observacoes.trim() || null,
         atualizado_em: new Date().toISOString(),
       });
@@ -553,6 +564,38 @@ function AssinaturaForm({
         </Campo>
         <Campo id="ass_vence" label="Vence em">
           <Input id="ass_vence" type="date" value={venceEm} onChange={(e) => setVenceEm(e.target.value)} required />
+        </Campo>
+      </Secao>
+      <Secao titulo="Acessos extras">
+        <p className="text-sm text-muted-foreground sm:col-span-6">
+          O plano inclui {planoAtual?.limite_admins ?? 1} administrador e {planoAtual?.limite_usuarios ?? 3} usuários. Cada acesso
+          extra soma {formatarMoeda(planoAtual?.preco_usuario_extra ?? 0)} por mês ao valor.
+        </p>
+        <Campo id="ass_adm_extra" label="Administradores extras">
+          <Input
+            id="ass_adm_extra"
+            type="number"
+            min={0}
+            max={100}
+            value={adminsExtras}
+            onChange={(e) => {
+              setAdminsExtras(e.target.value);
+              sugerirValor(planoId, periodicidade, (Number(e.target.value) || 0) + (Number(usuariosExtras) || 0));
+            }}
+          />
+        </Campo>
+        <Campo id="ass_usr_extra" label="Usuários extras">
+          <Input
+            id="ass_usr_extra"
+            type="number"
+            min={0}
+            max={100}
+            value={usuariosExtras}
+            onChange={(e) => {
+              setUsuariosExtras(e.target.value);
+              sugerirValor(planoId, periodicidade, (Number(adminsExtras) || 0) + (Number(e.target.value) || 0));
+            }}
+          />
         </Campo>
       </Secao>
       <Secao titulo="Inadimplência">
@@ -646,6 +689,9 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
   const [mensal, setMensal] = useState(plano ? decimal(plano.preco_mensal) : "");
   const [trimestral, setTrimestral] = useState(plano ? decimal(plano.preco_trimestral) : "");
   const [anual, setAnual] = useState(plano ? decimal(plano.preco_anual) : "");
+  const [limiteAdmins, setLimiteAdmins] = useState(String(plano?.limite_admins ?? 1));
+  const [limiteUsuarios, setLimiteUsuarios] = useState(String(plano?.limite_usuarios ?? 3));
+  const [precoExtra, setPrecoExtra] = useState(plano ? decimal(plano.preco_usuario_extra) : "19,90");
   const [ativo, setAtivo] = useState(plano?.ativo ?? true);
   const [recursos, setRecursos] = useState<Recurso[]>(plano?.recursos ?? []);
   const [destaque, setDestaque] = useState(plano?.destaque ?? false);
@@ -676,6 +722,9 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
       preco_mensal: precos[0],
       preco_trimestral: precos[1],
       preco_anual: precos[2],
+      limite_admins: Math.max(0, Number(limiteAdmins) || 0),
+      limite_usuarios: Math.max(0, Number(limiteUsuarios) || 0),
+      preco_usuario_extra: Number.isFinite(parseDecimal(precoExtra)) ? parseDecimal(precoExtra) : 0,
       ativo,
       recursos,
       destaque,
@@ -726,6 +775,17 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
           <input type="checkbox" className="size-4 accent-primary" checked={destaque} onChange={(e) => setDestaque(e.target.checked)} />
           Destacar como recomendado no site
         </label>
+      </Secao>
+      <Secao titulo="Acessos incluídos">
+        <Campo id="pl_lim_adm" label="Administradores" className="sm:col-span-2">
+          <Input id="pl_lim_adm" type="number" min={0} value={limiteAdmins} onChange={(e) => setLimiteAdmins(e.target.value)} />
+        </Campo>
+        <Campo id="pl_lim_usr" label="Usuários" className="sm:col-span-2">
+          <Input id="pl_lim_usr" type="number" min={0} value={limiteUsuarios} onChange={(e) => setLimiteUsuarios(e.target.value)} />
+        </Campo>
+        <Campo id="pl_extra" label="Acesso extra (R$/mês)" className="sm:col-span-2">
+          <Input id="pl_extra" inputMode="decimal" value={precoExtra} onChange={(e) => setPrecoExtra(e.target.value)} />
+        </Campo>
       </Secao>
       <Secao titulo="Recursos do plano">
         <p className="text-sm text-muted-foreground sm:col-span-6">
