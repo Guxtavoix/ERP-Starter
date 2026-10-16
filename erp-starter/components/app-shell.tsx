@@ -8,6 +8,7 @@ import { cn } from "cn";
 import {
   Boxes,
   Building2,
+  Columns3,
   LayoutDashboard,
   Menu,
   Monitor,
@@ -30,11 +31,19 @@ import { selecionarEmpresa } from "@/app/(app)/actions";
 type ItemNav = { href: string; label: string; icon: typeof LayoutDashboard };
 
 const NAV: ItemNav[] = [
-  { href: "/", label: "Início", icon: LayoutDashboard },
   { href: "/pedidos", label: "Pedidos", icon: ShoppingCart },
   { href: "/produtos", label: "Produtos", icon: Package },
   { href: "/clientes", label: "Clientes", icon: Users },
 ];
+
+// O usuário comum já tem o kanban como tela inicial; os admins o acessam pelo menu.
+function navPrincipal(papel: Papel): ItemNav[] {
+  return [
+    { href: "/", label: "Início", icon: LayoutDashboard },
+    ...(papel !== "usuario_comum" ? [{ href: "/kanban", label: "Kanban", icon: Columns3 }] : []),
+    ...NAV,
+  ];
+}
 
 function navAdmin(papel: Papel): ItemNav[] {
   return [
@@ -157,7 +166,7 @@ function ConteudoSidebar({ onNavegar }: { onNavegar?: () => void }) {
 
       <nav className="flex flex-col gap-0.5">
         <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">Menu</p>
-        {NAV.map((item) => (
+        {navPrincipal(sessao.papel).map((item) => (
           <LinkNav key={item.href} item={item} pathname={pathname} onNavegar={onNavegar} />
         ))}
       </nav>

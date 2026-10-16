@@ -60,7 +60,7 @@ export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [filtro, setFiltro] = useState<Filtro>("ativos");
 
   const [dialogAberto, setDialogAberto] = useState(false);
   const [editando, setEditando] = useState<Cliente | null>(null);
