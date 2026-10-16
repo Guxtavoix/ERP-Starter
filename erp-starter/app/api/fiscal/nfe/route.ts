@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { contextoFiscal } from "@/lib/fiscal/contexto";
+import { contextoFiscal, MSG_PLANO_NFE } from "@/lib/fiscal/contexto";
 import { emitirNfePedido, PendenciasNfe } from "@/lib/fiscal/nfe/emissao";
 
 export const runtime = "nodejs";
@@ -13,6 +13,9 @@ export async function POST(request: Request) {
   const corpo = await request.json().catch(() => null);
   const pedidoId = Number(corpo?.pedidoId);
   if (!Number.isInteger(pedidoId)) return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
+  if (corpo?.acao !== "verificar" && corpo?.modo === "sefaz" && !ctx.podeEnviarSefaz) {
+    return NextResponse.json({ error: MSG_PLANO_NFE }, { status: 403 });
+  }
 
   try {
     const resultado = await emitirNfePedido(ctx.supabase, {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { contextoFiscal } from "@/lib/fiscal/contexto";
+import { contextoFiscal, MSG_PLANO_NFE } from "@/lib/fiscal/contexto";
 import { ErroEvento, inutilizarNumeros } from "@/lib/fiscal/nfe/eventos";
 
 export const runtime = "nodejs";
@@ -10,6 +10,9 @@ export async function POST(request: Request) {
   if ("erro" in ctx) return NextResponse.json({ error: ctx.erro }, { status: ctx.status });
 
   const corpo = await request.json().catch(() => null);
+  if (corpo?.modo === "sefaz" && !ctx.podeEnviarSefaz) {
+    return NextResponse.json({ error: MSG_PLANO_NFE }, { status: 403 });
+  }
   try {
     const inutilizacao = await inutilizarNumeros(ctx.supabase, {
       empresaId: ctx.empresa.id,

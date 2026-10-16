@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MARCA } from "@/lib/marca";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function LoginPage() {
           <span className="flex size-9 items-center justify-center rounded-lg bg-white/15">
             <Boxes className="size-5" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">ERP Starter</span>
+          <span className="text-lg font-semibold tracking-tight">{MARCA}</span>
         </div>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-semibold tracking-tight">Clientes, produtos e pedidos em um só lugar.</h2>
@@ -53,7 +54,7 @@ export default function LoginPage() {
             Cadastre, acompanhe e organize as vendas da sua empresa de forma simples.
           </p>
         </div>
-        <p className="relative text-sm text-white/75">© {new Date().getFullYear()} ERP Starter</p>
+        <p className="relative text-sm text-white/75">© {new Date().getFullYear()} {MARCA}</p>
       </div>
 
       <div className="flex items-center justify-center p-6">

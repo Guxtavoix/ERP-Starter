@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } 
 import { FORMAS_PAGAMENTO } from "@/lib/fiscal/nfe/constantes";
 import { code128C } from "./code128";
 import type { DadosDanfe, EnderecoDanfe, ItemDanfe } from "./ler-nfe";
+import { MARCA } from "@/lib/marca";
 
 // DANFE (Documento Auxiliar da NF-e) em A4 retrato, conforme o Manual de Orientação do Contribuinte.
 // Coordenadas trabalhadas "de cima para baixo" (top) e convertidas para o PDF (origem embaixo).
@@ -318,8 +319,8 @@ function marcaDagua(folha: Folha, simulacao: boolean, ambiente: number, cancelad
 export async function gerarDanfe(d: DadosDanfe, opcoes: { simulacao: boolean; cancelada?: boolean }) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`DANFE NF-e ${d.numero} - ${d.chave}`);
-  pdf.setProducer("ERP Starter");
-  pdf.setCreator("ERP Starter");
+  pdf.setProducer(MARCA);
+  pdf.setCreator(MARCA);
   const f: Fontes = {
     normal: await pdf.embedFont(StandardFonts.Helvetica),
     negrito: await pdf.embedFont(StandardFonts.HelveticaBold),

@@ -4,6 +4,36 @@
 export type FaseAssinatura = "ativa" | "tolerancia" | "somente_leitura" | "bloqueada";
 export type Periodicidade = "mensal" | "trimestral" | "anual";
 
+// Recursos que o plano libera além do ERP (coluna planos.recursos)
+export type Recurso = "nfe_sefaz" | "nfse_nacional" | "nfa_portal" | "nfse_portal";
+
+export const RECURSOS: Record<Recurso, { titulo: string; descricao: string; disponivel: boolean }> = {
+  nfe_sefaz: {
+    titulo: "NF-e emitida pelo sistema",
+    descricao: "Nota de venda autorizada direto na SEFAZ, com DANFE, XML, cancelamento e carta de correção (certificado A1)",
+    disponivel: true,
+  },
+  nfse_nacional: {
+    titulo: "NFS-e emitida pelo sistema",
+    descricao: "Nota de serviço pela API do Emissor Nacional (certificado A1)",
+    disponivel: false,
+  },
+  nfa_portal: {
+    titulo: "NFA-e no portal da Receita/PR",
+    descricao: "Nota avulsa preenchida automaticamente no portal com o seu login, sem certificado digital",
+    disponivel: false,
+  },
+  nfse_portal: {
+    titulo: "NFS-e no Emissor Nacional",
+    descricao: "Nota de serviço preenchida automaticamente no nfse.gov.br com o seu login",
+    disponivel: false,
+  },
+};
+
+// recursos null = empresa sem plano definido (sem restrição)
+export const temRecurso = (recursos: string[] | null | undefined, recurso: Recurso) =>
+  recursos == null || recursos.includes(recurso);
+
 // Situação da própria empresa, vinda da função minha_assinatura()
 export type MinhaAssinatura = {
   fase: FaseAssinatura;
@@ -16,6 +46,7 @@ export type MinhaAssinatura = {
   periodicidade: Periodicidade;
   valor: number;
   plano: string | null;
+  recursos: Recurso[] | null;
 };
 
 export type Plano = {
@@ -26,6 +57,9 @@ export type Plano = {
   preco_trimestral: number;
   preco_anual: number;
   ativo: boolean;
+  recursos: Recurso[];
+  destaque: boolean;
+  ordem: number;
 };
 
 export type Assinatura = {

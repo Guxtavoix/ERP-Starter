@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { useSessao } from "@/lib/empresa-context";
+import { temRecurso } from "@/lib/assinatura";
 import { createClient } from "@/lib/supabase/client";
 import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -503,7 +505,8 @@ function CardInutilizacao({ dados }: { dados: DadosFiscais }) {
   const router = useRouter();
   const { empresa, inutilizacoes, certificado } = dados;
   const proximo = empresa.ambiente_nfe === 1 ? empresa.proxima_nfe : empresa.proxima_nfe_homologacao;
-  const [modo, setModo] = useState<"sefaz" | "simulacao">(certificado ? "sefaz" : "simulacao");
+  const podeEnviarSefaz = temRecurso(useSessao().recursos, "nfe_sefaz");
+  const [modo, setModo] = useState<"sefaz" | "simulacao">(certificado && podeEnviarSefaz ? "sefaz" : "simulacao");
   const [serie, setSerie] = useState(String(empresa.serie_nfe));
   const [inicial, setInicial] = useState("");
   const [final, setFinal] = useState("");
@@ -586,7 +589,8 @@ function CardInutilizacao({ dados }: { dados: DadosFiscais }) {
                   type="button"
                   role="radio"
                   aria-checked={modo === m}
-                  disabled={m === "sefaz" && !certificado}
+                  disabled={m === "sefaz" && (!certificado || !podeEnviarSefaz)}
+                  title={m === "sefaz" && !podeEnviarSefaz ? "Disponível no plano Completo" : undefined}
                   onClick={() => setModo(m)}
                   className={cn(
                     "rounded-full px-3 py-1 text-muted-foreground disabled:opacity-40",

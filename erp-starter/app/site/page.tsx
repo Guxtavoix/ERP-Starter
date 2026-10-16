@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SITE_DESCRICAO, SITE_NOME, SITE_TITULO, SITE_URL, linkWhatsapp, type PlanoPublico } from "@/lib/site";
 import { Bancada } from "./bancada";
 import { Planos } from "./planos";
+import { MARCA } from "@/lib/marca";
 
 // Página pública (visitantes e Google). Os preços vêm dos planos ativos e são atualizados a cada hora.
 export const revalidate = 3600;
@@ -35,7 +36,7 @@ async function carregarPlanos(): Promise<PlanoPublico[]> {
   return (data ?? []) as PlanoPublico[];
 }
 
-const WHATS_TESTE = linkWhatsapp("Olá! Quero testar o ERP Starter por 14 dias.");
+const WHATS_TESTE = linkWhatsapp(`Olá! Quero testar o ${MARCA} por 14 dias.`);
 
 const PASSOS = [
   {
@@ -86,11 +87,11 @@ const RECURSOS = [
 const PERGUNTAS = [
   {
     p: "Preciso instalar alguma coisa?",
-    r: "Não. O ERP Starter funciona no navegador do computador e do celular. Você recebe um login e já começa a usar.",
+    r: `Não. O ${MARCA} funciona no navegador do computador e do celular. Você recebe um login e já começa a usar.`,
   },
   {
     p: "Preciso de certificado digital?",
-    r: "Só para emitir nota fiscal. É o certificado A1 (arquivo .pfx), o mesmo que o seu contador usa. Clientes, produtos, pedidos e kanban funcionam sem ele.",
+    r: "No plano Básico, não: a nota é preenchida no portal da Receita com o seu próprio login. No plano Completo, sim: o sistema emite a NF-e direto na SEFAZ com o certificado A1 (arquivo .pfx), o mesmo que o seu contador usa.",
   },
   {
     p: "Serve para MEI e Simples Nacional?",
@@ -99,6 +100,10 @@ const PERGUNTAS = [
   {
     p: "Em quais estados posso emitir nota?",
     r: "A emissão começa pelo Paraná, ligada direto à SEFAZ-PR. Outros estados entram em seguida; fale com a gente para saber do seu.",
+  },
+  {
+    p: "Qual a diferença entre o Básico e o Completo?",
+    r: "Os dois têm clientes, produtos, pedidos, kanban e painel. No Básico, a nota é feita no portal da Receita, preenchida automaticamente. No Completo, o sistema emite a NF-e sozinho, com DANFE, XML, cancelamento e carta de correção, sem abrir o portal.",
   },
   {
     p: "Quantas pessoas da minha equipe podem usar?",
@@ -155,7 +160,7 @@ export default async function SitePage() {
           <span className="flex size-9 items-center justify-center rounded-xl bg-(--carbono) text-white">
             <Boxes className="size-5" aria-hidden />
           </span>
-          <span className="display text-lg font-bold">ERP Starter</span>
+          <span className="display text-lg font-bold">{MARCA}</span>
         </Link>
         <nav aria-label="Seções" className="hidden items-center gap-7 text-[15px] text-(--tinta-suave) md:flex">
           <a href="#como-funciona" className="hover:text-(--tinta)">Como funciona</a>
@@ -186,7 +191,7 @@ export default async function SitePage() {
           </h1>
           <div className="mt-7 grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-end">
             <p className="max-w-[58ch] text-lg leading-relaxed text-(--tinta-suave) sm:text-xl">
-              O ERP Starter organiza clientes, produtos, pedidos e entregas da sua empresa e emite a NF-e direto com a SEFAZ.
+              O {MARCA} organiza clientes, produtos, pedidos e entregas da sua empresa e emite a NF-e direto com a SEFAZ.
               Feito para quem vende, entrega e fatura todo dia.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row md:justify-end">
@@ -222,7 +227,7 @@ export default async function SitePage() {
                 de emitir a nota.
               </p>
               <p>
-                No ERP Starter cada venda é registrada uma vez só. Dela sai a lista de entregas da equipe, a nota fiscal e o
+                No {MARCA} cada venda é registrada uma vez só. Dela sai a lista de entregas da equipe, a nota fiscal e o
                 número do mês.
               </p>
             </div>
@@ -256,7 +261,7 @@ export default async function SitePage() {
                   Nota fiscal própria, sem pagar sistema à parte
                 </h2>
                 <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-(--tinta-suave)">
-                  A emissão é feita pelo próprio ERP Starter, conectado direto aos servidores da SEFAZ. Você não precisa contratar
+                  A emissão é feita pelo próprio {MARCA}, conectado direto aos servidores da SEFAZ. Você não precisa contratar
                   emissor separado nem pagar por nota.
                 </p>
                 <ul className="mt-6 space-y-2.5 text-[15px]">
@@ -321,10 +326,11 @@ export default async function SitePage() {
         {/* ---------- Planos ---------- */}
         <section id="planos" className="mx-auto max-w-6xl scroll-mt-8 px-4 py-20 sm:px-6 md:py-28">
           <div className="max-w-3xl">
-            <h2 className="display text-[clamp(2rem,4.5vw,3.2rem)] leading-[1.05] font-bold">Um plano com tudo incluído</h2>
+            <h2 className="display text-[clamp(2rem,4.5vw,3.2rem)] leading-[1.05] font-bold">Dois planos, do tamanho da sua empresa</h2>
             <p className="mt-4 text-lg leading-relaxed text-(--tinta-suave)">
-              Teste 14 dias de graça. Depois escolha pagar por mês, por trimestre ou por ano; quanto maior o período, menor o
-              valor mensal.
+              No Básico a nota é preenchida sozinha no portal da Receita, com o seu login e sem certificado digital. No
+              Completo o próprio sistema emite a nota na SEFAZ. Os dois têm 14 dias grátis e saem mais baratos no trimestral
+              e no anual.
             </p>
           </div>
           <div className="mt-10">
@@ -379,7 +385,7 @@ export default async function SitePage() {
 
       <footer className="border-t border-(--linha)">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-(--tinta-suave) sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {anoAtual()} ERP Starter. Gestão e nota fiscal para pequenas e médias empresas.</p>
+          <p>© {anoAtual()} {MARCA}. Gestão e nota fiscal para pequenas e médias empresas.</p>
           <div className="flex gap-5">
             <Link href="/login" className="hover:text-(--tinta)">Entrar no sistema</Link>
             <a href={WHATS_TESTE} target="_blank" rel="noopener" className="hover:text-(--tinta)">WhatsApp</a>

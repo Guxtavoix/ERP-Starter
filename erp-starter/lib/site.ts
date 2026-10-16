@@ -1,10 +1,13 @@
+import { MARCA } from "@/lib/marca";
 // Dados do site público (página inicial para visitantes e Google).
 
+// Endereço oficial do site (canonical, sitemap, Open Graph). Ao apontar o domínio próprio
+// (ex.: notafacilpr.com.br), basta definir NEXT_PUBLIC_SITE_URL na Vercel.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://erp-starter-mocha.vercel.app").replace(/\/$/, "");
 
-export const SITE_NOME = "ERP Starter";
+export const SITE_NOME = MARCA;
 
-export const SITE_TITULO = "ERP Starter: pedidos, entregas e NF-e para pequenas empresas";
+export const SITE_TITULO = `${MARCA}: pedidos, entregas e NF-e para pequenas empresas`;
 
 export const SITE_DESCRICAO =
   "Sistema de gestão online para pequenas e médias empresas: clientes, produtos, pedidos, kanban de entregas, painel de vendas e emissão de NF-e direto com a SEFAZ. Teste 14 dias grátis.";
@@ -23,4 +26,6 @@ export type PlanoPublico = {
   preco_mensal: number;
   preco_trimestral: number;
   preco_anual: number;
+  recursos: string[];
+  destaque: boolean;
 };

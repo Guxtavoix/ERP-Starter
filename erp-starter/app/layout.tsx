@@ -4,12 +4,13 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SITE_URL } from "@/lib/site";
+import { MARCA } from "@/lib/marca";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "ERP Starter", template: "%s · ERP Starter" },
+  title: { default: MARCA, template: `%s · ${MARCA}` },
   description: "Gestão de clientes, produtos, pedidos, entregas e NF-e para pequenas empresas.",
   // O sistema não deve aparecer no Google; o site público libera a indexação na própria página.
   robots: { index: false, follow: false },
