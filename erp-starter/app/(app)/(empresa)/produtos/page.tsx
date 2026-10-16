@@ -66,7 +66,7 @@ export default function ProdutosPage() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [filtro, setFiltro] = useState<Filtro>("ativos");
 
   const [dialogAberto, setDialogAberto] = useState(false);
   const [editando, setEditando] = useState<Produto | null>(null);

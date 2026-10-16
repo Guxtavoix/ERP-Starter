@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronDown, Inbox, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
-import { formatarDataSimples, formatarNumero } from "@/lib/format";
+import { formatarDataSimples, formatarMoeda, formatarNumero } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +14,7 @@ export type CardPedido = {
   id: number;
   numero: number;
   cliente: string;
+  valor: number;
   entrega: string;
   atrasado: boolean;
   observacoes: string | null;
@@ -22,7 +23,7 @@ export type CardPedido = {
 
 export type ColunaKanban = { titulo: string; descricao: string; pedidos: CardPedido[] };
 
-function Card({ pedido }: { pedido: CardPedido }) {
+function Card({ pedido, mostrarValor }: { pedido: CardPedido; mostrarValor: boolean }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
@@ -58,6 +59,9 @@ function Card({ pedido }: { pedido: CardPedido }) {
             )}
           </p>
         </div>
+        {mostrarValor && (
+          <span className="shrink-0 text-sm font-medium tabular-nums">{formatarMoeda(pedido.valor)}</span>
+        )}
         <ChevronDown
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-180")}
         />
@@ -88,7 +92,8 @@ function Card({ pedido }: { pedido: CardPedido }) {
   );
 }
 
-export function KanbanPedidos({ colunas }: { colunas: ColunaKanban[] }) {
+// mostrarValores: kanban dos admins, com o valor de cada pedido e o total de venda da coluna.
+export function KanbanPedidos({ colunas, mostrarValores = false }: { colunas: ColunaKanban[]; mostrarValores?: boolean }) {
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {colunas.map((coluna) => (
@@ -97,6 +102,11 @@ export function KanbanPedidos({ colunas }: { colunas: ColunaKanban[] }) {
             <div>
               <h2 className="text-sm font-semibold">{coluna.titulo}</h2>
               <p className="text-xs text-muted-foreground">{coluna.descricao}</p>
+              {mostrarValores && (
+                <p className="mt-1 text-base font-semibold tracking-tight tabular-nums">
+                  {formatarMoeda(coluna.pedidos.reduce((t, p) => t + p.valor, 0))}
+                </p>
+              )}
             </div>
             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-background px-2 text-xs font-semibold tabular-nums shadow-xs">
               {coluna.pedidos.length}
@@ -111,7 +121,7 @@ export function KanbanPedidos({ colunas }: { colunas: ColunaKanban[] }) {
           ) : (
             <ul className="space-y-2">
               {coluna.pedidos.map((p) => (
-                <Card key={p.id} pedido={p} />
+                <Card key={p.id} pedido={p} mostrarValor={mostrarValores} />
               ))}
             </ul>
           )}
