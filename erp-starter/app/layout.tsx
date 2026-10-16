@@ -3,12 +3,16 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { SITE_URL } from "@/lib/site";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: "ERP Starter", template: "%s · ERP Starter" },
-  description: "Gestão de clientes, produtos e pedidos.",
+  description: "Gestão de clientes, produtos, pedidos, entregas e NF-e para pequenas empresas.",
+  // O sistema não deve aparecer no Google; o site público libera a indexação na própria página.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
