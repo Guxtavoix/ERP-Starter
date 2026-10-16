@@ -58,6 +58,13 @@ export const getSessao = cache(async () => {
     empresa = { id: propria.id, nome: nomeEmpresa(propria) };
   }
 
+  // Recursos do plano: o usuário da empresa já recebe na assinatura; o admin master consulta a empresa ativa.
+  let recursos: string[] | null = assinatura ? (assinatura.recursos ?? null) : null;
+  if (papel === "admin_erp" && empresa) {
+    const { data } = await supabase.rpc("meus_recursos", { p_empresa: empresa.id });
+    recursos = (data as string[] | null) ?? null;
+  }
+
   const sessao: Sessao = {
     papel,
     usuarioId: user.id,
@@ -67,6 +74,7 @@ export const getSessao = cache(async () => {
     empresaNome: empresa?.nome ?? null,
     empresas,
     assinatura,
+    recursos,
   };
 
   return { supabase, user, sessao, motivo: null };

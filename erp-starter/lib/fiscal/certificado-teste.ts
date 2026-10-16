@@ -2,6 +2,7 @@ import "server-only";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import forge from "node-forge";
 import type { CertificadoA1 } from "./certificado";
+import { MARCA } from "@/lib/marca";
 
 // Certificado autoassinado usado SOMENTE no modo simulação, quando a empresa ainda não tem A1.
 // Serve para exercitar a assinatura digital; não é aceito pela SEFAZ e não tem valor jurídico.
@@ -24,7 +25,7 @@ export function certificadoDeTeste(cnpj: string, razaoSocial: string): Certifica
   const titular = `${razaoSocial.slice(0, 40)} - TESTE SEM VALOR:${cnpj}`;
   const atributos = [{ name: "commonName", value: titular }, { name: "countryName", value: "BR" }];
   cert.setSubject(atributos);
-  cert.setIssuer([{ name: "commonName", value: "ERP Starter - Certificado de Teste" }, { name: "countryName", value: "BR" }]);
+  cert.setIssuer([{ name: "commonName", value: `${MARCA} - Certificado de Teste` }, { name: "countryName", value: "BR" }]);
   cert.sign(forge.pki.privateKeyFromPem(chavePem), forge.md.sha256.create());
 
   const certificado: CertificadoA1 = {
@@ -33,7 +34,7 @@ export function certificadoDeTeste(cnpj: string, razaoSocial: string): Certifica
     cadeiaPem: [],
     titular,
     cnpj,
-    emissor: "ERP Starter - Certificado de Teste",
+    emissor: `${MARCA} - Certificado de Teste`,
     numeroSerie: cert.serialNumber,
     validoDe: cert.validity.notBefore,
     validoAte: cert.validity.notAfter,

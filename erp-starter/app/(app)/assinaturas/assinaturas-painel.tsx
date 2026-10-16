@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatarDataSimples, formatarMoeda, mascaraCpfCnpj, parseDecimal } from "@/lib/format";
 import {
   FASES,
+  RECURSOS,
   FORMAS_PAGAMENTO_ASSINATURA,
   MESES_PERIODO,
   PERIODICIDADES,
@@ -18,6 +19,7 @@ import {
   type Pagamento,
   type Periodicidade,
   type Plano,
+  type Recurso,
 } from "@/lib/assinatura";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
@@ -250,6 +252,14 @@ export function AssinaturasPainel({ hoje, empresas, planos, assinaturas, pagamen
                     {p.nome} {!p.ativo && <Badge variant="neutral">Inativo</Badge>}
                   </p>
                   {p.descricao && <p className="text-xs text-muted-foreground">{p.descricao}</p>}
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    {p.destaque && <Badge>Destaque no site</Badge>}
+                    {p.recursos.map((r) => (
+                      <Badge key={r} variant="neutral">
+                        {RECURSOS[r]?.titulo ?? r}
+                      </Badge>
+                    ))}
+                  </p>
                 </div>
                 <p className="text-sm tabular-nums text-muted-foreground">
                   {formatarMoeda(p.preco_mensal)}/mês · {formatarMoeda(p.preco_trimestral)}/trimestre ·{" "}
@@ -622,7 +632,7 @@ function HistoricoDialog({
 function PlanoDialog({ plano, onFechar }: { plano: Plano | "novo" | null; onFechar: () => void }) {
   return (
     <Dialog open={!!plano} onOpenChange={(aberto) => !aberto && onFechar()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {plano && <PlanoForm key={plano === "novo" ? "novo" : plano.id} plano={plano === "novo" ? null : plano} onFechar={onFechar} />}
       </DialogContent>
     </Dialog>
@@ -637,6 +647,11 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
   const [trimestral, setTrimestral] = useState(plano ? decimal(plano.preco_trimestral) : "");
   const [anual, setAnual] = useState(plano ? decimal(plano.preco_anual) : "");
   const [ativo, setAtivo] = useState(plano?.ativo ?? true);
+  const [recursos, setRecursos] = useState<Recurso[]>(plano?.recursos ?? []);
+  const [destaque, setDestaque] = useState(plano?.destaque ?? false);
+
+  const alternarRecurso = (r: Recurso) =>
+    setRecursos((atual) => (atual.includes(r) ? atual.filter((x) => x !== r) : [...atual, r]));
   const [salvando, setSalvando] = useState(false);
 
   const m = parseDecimal(mensal);
@@ -662,6 +677,8 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
       preco_trimestral: precos[1],
       preco_anual: precos[2],
       ativo,
+      recursos,
+      destaque,
     };
     const supabase = createClient();
     const { error } = plano
@@ -705,6 +722,30 @@ function PlanoForm({ plano, onFechar }: { plano: Plano | null; onFechar: () => v
           <input type="checkbox" className="size-4 accent-primary" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
           Disponível para novas assinaturas
         </label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-6">
+          <input type="checkbox" className="size-4 accent-primary" checked={destaque} onChange={(e) => setDestaque(e.target.checked)} />
+          Destacar como recomendado no site
+        </label>
+      </Secao>
+      <Secao titulo="Recursos do plano">
+        <p className="text-sm text-muted-foreground sm:col-span-6">
+          Clientes, produtos, pedidos, kanban e painel estão em todos os planos. Marque o que este plano libera a mais.
+        </p>
+        {(Object.keys(RECURSOS) as Recurso[]).map((r) => (
+          <label key={r} className="flex items-start gap-2 text-sm sm:col-span-6">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-primary"
+              checked={recursos.includes(r)}
+              onChange={() => alternarRecurso(r)}
+            />
+            <span>
+              <span className="font-medium">{RECURSOS[r].titulo}</span>
+              {!RECURSOS[r].disponivel && <span className="text-muted-foreground"> (em construção)</span>}
+              <span className="block text-xs text-muted-foreground">{RECURSOS[r].descricao}</span>
+            </span>
+          </label>
+        ))}
       </Secao>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onFechar}>

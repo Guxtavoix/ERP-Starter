@@ -28,6 +28,7 @@ import { SimpleSelect } from "@/components/simple-select";
 import { useSessao } from "@/lib/empresa-context";
 import { PAPEIS, podeGerenciarEmpresas, podeGerenciarUsuarios, type Papel } from "@/lib/papeis";
 import { selecionarEmpresa } from "@/app/(app)/actions";
+import { MARCA } from "@/lib/marca";
 
 type ItemNav = { href: string; label: string; icon: typeof LayoutDashboard };
 
@@ -105,7 +106,7 @@ function Marca() {
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <Boxes className="size-4.5" />
       </span>
-      <span className="text-[15px] font-semibold tracking-tight">ERP Starter</span>
+      <span className="text-[15px] font-semibold tracking-tight">{MARCA}</span>
     </Link>
   );
 }

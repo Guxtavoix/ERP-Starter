@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { useSessao } from "@/lib/empresa-context";
+import { temRecurso } from "@/lib/assinatura";
 import { formatarMoeda } from "@/lib/format";
 import { FORMAS_PAGAMENTO } from "@/lib/fiscal/nfe/constantes";
 import { SimpleSelect } from "@/components/simple-select";
@@ -159,7 +161,8 @@ export function FaturarNfeDialog({
   onFechar: () => void;
   onEmitida: () => void;
 }) {
-  const [modo, setModo] = useState<Modo>("sefaz");
+  const podeEnviarSefaz = temRecurso(useSessao().recursos, "nfe_sefaz");
+  const [modo, setModo] = useState<Modo>(podeEnviarSefaz ? "sefaz" : "simulacao");
   const [forma, setForma] = useState("17");
   const [conferindo, setConferindo] = useState(false);
   const [pendencias, setPendencias] = useState<string[]>([]);
@@ -216,7 +219,12 @@ export function FaturarNfeDialog({
   }
 
   const opcoesModo: { valor: Modo; titulo: string; descricao: string; icone: typeof Send }[] = [
-    { valor: "sefaz", titulo: "Enviar à SEFAZ", descricao: "Homologação: envio real, sem valor fiscal", icone: Send },
+    {
+      valor: "sefaz",
+      titulo: "Enviar à SEFAZ",
+      descricao: podeEnviarSefaz ? "Homologação: envio real, sem valor fiscal" : "Disponível no plano Completo",
+      icone: Send,
+    },
     { valor: "simulacao", titulo: "Simular", descricao: "Não envia; protocolo simulado", icone: FlaskConical },
   ];
 
@@ -246,9 +254,10 @@ export function FaturarNfeDialog({
                   type="button"
                   role="radio"
                   aria-checked={modo === valor}
+                  disabled={valor === "sefaz" && !podeEnviarSefaz}
                   onClick={() => trocarModo(valor)}
                   className={cn(
-                    "flex items-start gap-2 rounded-2xl border p-3 text-left text-sm transition-colors hover:bg-muted/50",
+                    "flex items-start gap-2 rounded-2xl border p-3 text-left text-sm transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50",
                     modo === valor && "border-primary bg-primary/5 ring-1 ring-primary"
                   )}
                 >

@@ -1,6 +1,9 @@
 import "server-only";
 import { getSessao } from "@/lib/sessao-server";
 import type { Ambiente } from "./sefaz/webservices";
+import { temRecurso } from "@/lib/assinatura";
+
+export const MSG_PLANO_NFE = "A emissão de NF-e direto na SEFAZ faz parte do plano Completo. Use a simulação ou mude de plano.";
 
 export type EmpresaFiscal = {
   id: string;
@@ -24,5 +27,6 @@ export async function contextoFiscal() {
     .single();
   if (error || !empresa) return { erro: "Empresa não encontrada.", status: 404 } as const;
 
-  return { supabase, user, sessao, empresa: empresa as EmpresaFiscal } as const;
+  const podeEnviarSefaz = temRecurso(sessao.recursos, "nfe_sefaz");
+  return { supabase, user, sessao, empresa: empresa as EmpresaFiscal, podeEnviarSefaz } as const;
 }

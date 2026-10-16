@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
+import { MARCA } from "@/lib/marca";
 
 // Imagem que aparece ao compartilhar o link (WhatsApp, redes sociais).
-export const alt = "ERP Starter: do pedido à nota fiscal, sem planilha no meio";
+export const alt = `${MARCA}: do pedido à nota fiscal, sem planilha no meio`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -22,7 +23,7 @@ export default function Imagem() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 34, fontWeight: 700 }}>
           <div style={{ width: 56, height: 56, borderRadius: 14, background: "#2450d8" }} />
-          ERP Starter
+          {MARCA}
         </div>
         <div style={{ display: "flex", fontSize: 84, fontWeight: 800, lineHeight: 1.02, letterSpacing: -2 }}>
           Do pedido à nota fiscal, sem planilha no meio.

@@ -16,6 +16,8 @@ export type Sessao = {
   empresas: { id: string; nome: string }[];
   // Assinatura da própria empresa (null para o admin master ou empresa sem assinatura)
   assinatura: MinhaAssinatura | null;
+  // Recursos do plano da empresa ativa (null = sem restrição)
+  recursos: string[] | null;
 };
 
 const SessaoContext = createContext<Sessao | null>(null);

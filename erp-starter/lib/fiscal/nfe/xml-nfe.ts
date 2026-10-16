@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { CODIGO_UF, type Ambiente } from "@/lib/fiscal/sefaz/webservices";
 import { gerarCodigoNumerico, montarChave } from "./chave";
 import { arredondar, dataHoraBrasilia, dec, grupo, somenteDigitos, tag, texto } from "./formato";
+import { MARCA } from "@/lib/marca";
 
 // Montagem do XML da NF-e modelo 55, leiaute 4.00 (schemas PL_010).
 // Escopo atual: emitente do Simples Nacional (CRT 1) e MEI (CRT 4), venda de mercadoria,
@@ -149,7 +150,7 @@ export function montarXmlNfe(d: DadosNfe): ResultadoXml {
       tag("indPres", 9) + // operação não presencial (pedido)
       tag("indIntermed", 0) + // sem intermediador (marketplace)
       tag("procEmi", 0) + // aplicativo do contribuinte
-      tag("verProc", "ERP Starter 1.0")
+      tag("verProc", `${MARCA} 1.0`)
   );
 
   // ---------- emit ----------
