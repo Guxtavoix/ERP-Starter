@@ -49,11 +49,11 @@ export default function LoginPage() {
         </div>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-semibold tracking-tight">Clientes, produtos e pedidos em um só lugar.</h2>
-          <p className="mt-3 text-primary-foreground/75">
+          <p className="mt-3 text-white/85">
             Cadastre, acompanhe e organize as vendas da sua empresa de forma simples.
           </p>
         </div>
-        <p className="relative text-sm text-primary-foreground/60">© {new Date().getFullYear()} ERP Starter</p>
+        <p className="relative text-sm text-white/75">© {new Date().getFullYear()} ERP Starter</p>
       </div>
 
       <div className="flex items-center justify-center p-6">
