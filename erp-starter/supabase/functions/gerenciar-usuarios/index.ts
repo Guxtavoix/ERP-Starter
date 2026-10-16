@@ -3,6 +3,7 @@
 //   admin_empresa → apenas usuários da própria empresa, com papel admin_empresa ou usuario_comum
 //   usuario_comum → sem acesso
 // Usa a service role (disponível só no servidor), por isso a criação de logins fica aqui e não no navegador.
+// O limite de acessos do plano é conferido no banco (trigger validar_limite_usuarios) ao gravar o perfil.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -126,19 +127,27 @@ Deno.serve(async (req) => {
           mudancas.empresa_id = empresaId;
         }
 
-        if (typeof corpo.ativo === "boolean" && corpo.ativo !== alvo.ativo) {
+        const mudaAtivo = typeof corpo.ativo === "boolean" && corpo.ativo !== alvo.ativo;
+        if (mudaAtivo) {
           if (proprio) throw new Erro("Você não pode desativar o próprio login.");
-          // Desativado = login bloqueado no Auth (ban) + flag na tabela
-          const { error } = await admin.auth.admin.updateUserById(alvo.id, {
-            ban_duration: corpo.ativo ? "none" : "876000h",
-          });
-          if (error) throw new Erro(error.message);
           mudancas.ativo = corpo.ativo;
         }
 
+        // Primeiro o perfil: é nele que o banco confere o limite de acessos do plano.
         if (Object.keys(mudancas).length) {
           const { error } = await admin.from("usuarios").update(mudancas).eq("id", alvo.id);
           if (error) throw new Erro(error.message);
+        }
+
+        // Desativado = login bloqueado no Auth (ban) + flag na tabela
+        if (mudaAtivo) {
+          const { error } = await admin.auth.admin.updateUserById(alvo.id, {
+            ban_duration: corpo.ativo ? "none" : "876000h",
+          });
+          if (error) {
+            await admin.from("usuarios").update({ ativo: alvo.ativo }).eq("id", alvo.id);
+            throw new Erro(error.message);
+          }
         }
         return resposta({ ok: true });
       }

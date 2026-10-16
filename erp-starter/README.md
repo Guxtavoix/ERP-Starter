@@ -48,6 +48,10 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 - `20261015_06_envio_sefaz.sql`: numeração de homologação, recibo/retorno da SEFAZ na nota e `reservar_numero_nfe` por ambiente.
 - `20261015_07_eventos_nfe.sql`: tabelas `nfe_eventos` (cancelamento, CC-e) e `nfe_inutilizacoes`.
 - `20261016_08_planos_assinaturas.sql`: `planos`, `assinaturas`, `pagamentos_assinatura` e bloqueio por inadimplência.
+- `20261016_09_planos_publicos.sql`: planos ativos para o site público (`planos_publicos`).
+- `20261016_10_recursos_planos.sql`: recursos por plano (NF-e pela SEFAZ, NFS-e, emissão pelo portal) e trava da NF-e real.
+- `20261016_11_precos_planos.sql`: preços do Básico e do Completo.
+- `20261016_12_limite_usuarios.sql`: acessos incluídos por plano, licenças extras e trava de limite de usuários.
 
 ## Permissões
 
@@ -79,6 +83,11 @@ o admin master registra o pagamento na tela **Assinaturas**, e o vencimento é e
   gravações fora das fases "em dia"/"tolerância" (vale para telas, RPCs e API). O admin master nunca é bloqueado.
 - Pagamento dentro da tolerância mantém o ciclo; depois dela, o novo período começa na data do pagamento.
 - Empresa nova começa com 14 dias de teste no primeiro plano ativo.
+- **Recursos por plano** (`planos.recursos`): sem `nfe_sefaz` a NF-e real é barrada no banco; a simulação continua liberada.
+- **Acessos**: o plano inclui `limite_admins` (1) e `limite_usuarios` (3); acessos a mais são licenças extras na assinatura
+  (`admins_extras`, `usuarios_extras`), somadas ao valor por `preco_usuario_extra`. Só logins ativos contam, e o trigger
+  `validar_limite_usuarios` vale também para a Edge Function.
+- O nome do produto fica em `lib/marca.ts`.
 
 ## Fiscal (NF-e) — integração própria com a SEFAZ
 

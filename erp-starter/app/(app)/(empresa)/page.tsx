@@ -7,6 +7,7 @@ import { PedidoStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InicioUsuario } from "./inicio-usuario";
+import { PrimeirosPassos } from "./primeiros-passos";
 
 export const metadata = { title: "Início" };
 
@@ -104,6 +105,13 @@ export default async function InicioPage() {
           Ir para pedidos
         </Link>
       </PageHeader>
+
+      <PrimeirosPassos
+        supabase={supabase}
+        empresaId={empresaId}
+        ehMaster={sessao!.papel === "admin_erp"}
+        recursos={sessao!.recursos}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {indicadores.map(({ titulo, valor, icone: Icone }) => (

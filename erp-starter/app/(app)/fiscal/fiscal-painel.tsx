@@ -24,6 +24,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatarData, formatarMoeda, mascaraCpfCnpj } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { NotaAcoes, NotaEventos, NotaStatusBadge } from "@/components/nota-acoes";
+import { GuiaCertificadoA1 } from "@/components/guia-certificado-a1";
 import { EventoNfeDialog, type NotaParaEvento, type TipoEventoNfe } from "@/components/evento-nfe-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -181,6 +182,8 @@ function CardCertificado({ certificado }: { certificado: Certificado | null }) {
             </dl>
           </div>
         )}
+
+        {(trocando || !certificado || diasRestantes <= 30) && <GuiaCertificadoA1 aberto={!certificado} />}
 
         {trocando ? (
           <form onSubmit={enviar} className="space-y-3">
