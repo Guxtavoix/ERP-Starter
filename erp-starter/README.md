@@ -47,6 +47,7 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 - `20261015_05_notas_fiscais.sql`: dados fiscais do produto (origem, CSOSN, CEST, GTIN), tabela `notas_fiscais` e `reservar_numero_nfe`.
 - `20261015_06_envio_sefaz.sql`: numeração de homologação, recibo/retorno da SEFAZ na nota e `reservar_numero_nfe` por ambiente.
 - `20261015_07_eventos_nfe.sql`: tabelas `nfe_eventos` (cancelamento, CC-e) e `nfe_inutilizacoes`.
+- `20261016_08_planos_assinaturas.sql`: `planos`, `assinaturas`, `pagamentos_assinatura` e bloqueio por inadimplência.
 
 ## Permissões
 
@@ -61,6 +62,23 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
   que usa a service role no servidor. Desativar um usuário bloqueia o login no Supabase Auth.
 - Para publicar uma nova versão da função: `supabase functions deploy gerenciar-usuarios --no-verify-jwt`
   (ela valida o token de quem chama por conta própria).
+
+## Planos e assinaturas
+
+Cada empresa tem uma assinatura (plano + periodicidade mensal, trimestral ou anual). A cobrança é manual:
+o admin master registra o pagamento na tela **Assinaturas**, e o vencimento é estendido na hora.
+
+| Fase              | Quando                                     | Efeito                                                     |
+| ----------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| Em dia            | até o vencimento                           | acesso total (admin da empresa é avisado 5 dias antes)     |
+| Tolerância        | até `dias_tolerancia` (5) após o vencimento | acesso total, com faixa de aviso                           |
+| Somente leitura   | depois, por `dias_somente_leitura` (30)    | consulta e download de XML/DANFE; nada é gravado           |
+| Bloqueada         | depois disso, ou suspensa manualmente       | tela "Acesso suspenso"; os dados continuam guardados       |
+
+- Regras no banco (`fase_assinatura`): o RLS esconde os dados da empresa bloqueada e um trigger barra
+  gravações fora das fases "em dia"/"tolerância" (vale para telas, RPCs e API). O admin master nunca é bloqueado.
+- Pagamento dentro da tolerância mantém o ciclo; depois dela, o novo período começa na data do pagamento.
+- Empresa nova começa com 14 dias de teste no primeiro plano ativo.
 
 ## Fiscal (NF-e) — integração própria com a SEFAZ
 

@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Papel } from "@/lib/papeis";
+import type { MinhaAssinatura } from "@/lib/assinatura";
 
 export type Sessao = {
   papel: Papel;
@@ -13,6 +14,8 @@ export type Sessao = {
   empresaNome: string | null;
   // Lista para o seletor de empresa (preenchida só para admin master)
   empresas: { id: string; nome: string }[];
+  // Assinatura da própria empresa (null para o admin master ou empresa sem assinatura)
+  assinatura: MinhaAssinatura | null;
 };
 
 const SessaoContext = createContext<Sessao | null>(null);
