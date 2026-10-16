@@ -11,7 +11,8 @@ import { PageHeader } from "@/components/page-header";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PedidoStatusBadge } from "@/components/status-badge";
 import { FaturarNfeDialog } from "@/components/faturar-nfe-dialog";
-import { NotaAcoes, NotaStatusBadge } from "@/components/nota-acoes";
+import { NotaAcoes, NotaEventos, NotaStatusBadge } from "@/components/nota-acoes";
+import { EventoNfeDialog, type NotaParaEvento, type TipoEventoNfe } from "@/components/evento-nfe-dialog";
 import { Badge } from "@/components/ui/badge";
 import { RowActions } from "@/components/row-actions";
 import { SimpleSelect } from "@/components/simple-select";
@@ -33,7 +34,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 type Filtro = "todos" | (typeof STATUS_PEDIDO)[number];
 type ItemCarrinho = { produto: Produto; quantidade: number };
-type NotaResumo = { id: number; numero: number; serie: number; simulacao: boolean; status: string; valor_total: number; criado_em: string };
+type NotaResumo = {
+  id: number;
+  numero: number;
+  serie: number;
+  simulacao: boolean;
+  status: string;
+  valor_total: number;
+  criado_em: string;
+  nfe_eventos: { id: number; tipo: string; sequencia: number; status: string; simulacao: boolean }[];
+};
 
 const STATUS_OPCOES = Object.fromEntries(STATUS_PEDIDO.map((s) => [s, s]));
 // Na criação, o pedido só pode nascer aberto
@@ -150,6 +160,7 @@ export default function PedidosPage() {
   const [finalizando, setFinalizando] = useState(false);
   const [notasDetalhe, setNotasDetalhe] = useState<NotaResumo[]>([]);
   const [faturando, setFaturando] = useState<Pedido | null>(null);
+  const [evento, setEvento] = useState<{ nota: NotaParaEvento; tipo: TipoEventoNfe } | null>(null);
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase
@@ -191,7 +202,7 @@ export default function PedidosPage() {
     setCarregandoItens(false);
     const { data: notas } = await supabase
       .from("notas_fiscais")
-      .select("id, numero, serie, simulacao, status, valor_total, criado_em")
+      .select("id, numero, serie, simulacao, status, valor_total, criado_em, nfe_eventos(id, tipo, sequencia, status, simulacao)")
       .eq("pedido_id", pedido.id)
       .order("criado_em", { ascending: false });
     setNotasDetalhe((notas as NotaResumo[]) ?? []);
@@ -451,14 +462,21 @@ export default function PedidosPage() {
                   <p className="text-xs font-medium text-muted-foreground">Notas fiscais</p>
                   <ul className="divide-y rounded-2xl border text-sm">
                     {notasDetalhe.map((n) => (
-                      <li key={n.id} className="flex items-center gap-3 px-3 py-2">
-                        <FileText className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="flex-1">
-                          NF-e nº {n.numero} · série {n.serie}
-                          <span className="ml-2 inline-flex"><NotaStatusBadge status={n.status} simulacao={n.simulacao} /></span>
-                        </span>
-                        <span className="tabular-nums">{formatarMoeda(n.valor_total)}</span>
-                        <NotaAcoes id={n.id} autorizada={n.status === "autorizada"} />
+                      <li key={n.id} className="flex items-start gap-3 px-3 py-2">
+                        <FileText className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                          <p>
+                            NF-e nº {n.numero} · série {n.serie}
+                            <span className="ml-2 inline-flex"><NotaStatusBadge status={n.status} simulacao={n.simulacao} /></span>
+                          </p>
+                          <NotaEventos eventos={n.nfe_eventos ?? []} />
+                        </div>
+                        <span className="mt-0.5 tabular-nums">{formatarMoeda(n.valor_total)}</span>
+                        <NotaAcoes
+                          id={n.id}
+                          status={n.status}
+                          onEvento={ehAdmin ? (tipo) => setEvento({ nota: n, tipo }) : undefined}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -500,6 +518,16 @@ export default function PedidosPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <EventoNfeDialog
+        nota={evento?.nota ?? null}
+        tipo={evento?.tipo ?? "cce"}
+        onFechar={() => setEvento(null)}
+        onRegistrado={() => {
+          carregar();
+          if (detalhe) abrirDetalhe(detalhe);
+        }}
+      />
 
       <FaturarNfeDialog
         pedido={faturando}

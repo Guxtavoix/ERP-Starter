@@ -15,10 +15,10 @@ export default async function FiscalPage() {
   if (!sessao || sessao.papel === "usuario_comum") notFound();
   if (!sessao.empresaId) notFound();
 
-  const [empresa, certificado, consultas, notas] = await Promise.all([
+  const [empresa, certificado, consultas, notas, inutilizacoes] = await Promise.all([
     supabase
       .from("empresas")
-      .select("id, razao_social, nome_fantasia, cnpj, estado, ambiente_nfe, serie_nfe, proxima_nfe")
+      .select("id, razao_social, nome_fantasia, cnpj, estado, ambiente_nfe, serie_nfe, proxima_nfe, proxima_nfe_homologacao")
       .eq("id", sessao.empresaId)
       .single(),
     supabase.from("empresa_certificados").select("*").eq("empresa_id", sessao.empresaId).maybeSingle(),
@@ -30,10 +30,16 @@ export default async function FiscalPage() {
       .limit(8),
     supabase
       .from("notas_fiscais")
-      .select("id, numero, serie, simulacao, status, valor_total, criado_em, pedidos(numero_pedido, clientes(nome_razao_social))")
+      .select("id, numero, serie, simulacao, status, valor_total, criado_em, pedidos(numero_pedido, clientes(nome_razao_social)), nfe_eventos(id, tipo, sequencia, status, simulacao)")
       .eq("empresa_id", sessao.empresaId)
       .order("criado_em", { ascending: false })
       .limit(20),
+    supabase
+      .from("nfe_inutilizacoes")
+      .select("id, serie, numero_inicial, numero_final, justificativa, status, c_stat, x_motivo, protocolo, simulacao, criado_em")
+      .eq("empresa_id", sessao.empresaId)
+      .order("criado_em", { ascending: false })
+      .limit(10),
   ]);
 
   if (!empresa.data) notFound();
@@ -46,6 +52,7 @@ export default async function FiscalPage() {
     },
     consultas: consultas.data ?? [],
     notas: (notas.data ?? []) as unknown as DadosFiscais["notas"],
+    inutilizacoes: inutilizacoes.data ?? [],
   };
 
   return (

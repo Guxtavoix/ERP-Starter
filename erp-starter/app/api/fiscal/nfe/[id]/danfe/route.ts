@@ -13,13 +13,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const { data: nota } = await supabase
     .from("notas_fiscais")
-    .select("chave, simulacao, xml, xml_protocolado")
+    .select("chave, simulacao, status, xml, xml_protocolado")
     .eq("id", Number(id))
     .maybeSingle();
   if (!nota) return NextResponse.json({ error: "Nota não encontrada." }, { status: 404 });
 
   try {
-    const pdf = await gerarDanfe(lerNfeParaDanfe(nota.xml_protocolado ?? nota.xml), { simulacao: nota.simulacao });
+    const pdf = await gerarDanfe(lerNfeParaDanfe(nota.xml_protocolado ?? nota.xml), {
+      simulacao: nota.simulacao,
+      cancelada: nota.status === "cancelada",
+    });
     const nome = `DANFE-${nota.chave}${nota.simulacao ? "-SIMULACAO" : ""}.pdf`;
     return new NextResponse(Buffer.from(pdf), {
       headers: {

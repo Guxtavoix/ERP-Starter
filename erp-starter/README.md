@@ -43,9 +43,10 @@ As migrations ficam em [`supabase/migrations`](supabase/migrations):
 - `20261015_01_base_app.sql`: RPC `criar_pedido` (grava pedido + itens numa transação) e coluna `pedidos.observacoes`.
 - `20261015_02_papeis_e_rls.sql`: cadeia de permissões e RLS por papel/empresa.
 - `20261015_03_entrega_finalizacao.sql`: data de entrega, RPC `finalizar_pedido` e cadastros restritos aos admins.
-- `20261015_06_envio_sefaz.sql`: numeração de homologação, recibo/retorno da SEFAZ na nota e `reservar_numero_nfe` por ambiente.
-- `20261015_05_notas_fiscais.sql`: dados fiscais do produto (origem, CSOSN, CEST, GTIN), tabela `notas_fiscais` e `reservar_numero_nfe`.
 - `20261015_04_fiscal_base.sql`: ambiente da NF-e, certificados, histórico de consultas à SEFAZ e bucket `certificados`.
+- `20261015_05_notas_fiscais.sql`: dados fiscais do produto (origem, CSOSN, CEST, GTIN), tabela `notas_fiscais` e `reservar_numero_nfe`.
+- `20261015_06_envio_sefaz.sql`: numeração de homologação, recibo/retorno da SEFAZ na nota e `reservar_numero_nfe` por ambiente.
+- `20261015_07_eventos_nfe.sql`: tabelas `nfe_eventos` (cancelamento, CC-e) e `nfe_inutilizacoes`.
 
 ## Permissões
 
@@ -86,7 +87,11 @@ Emissão sem intermediários: o sistema fala direto com os webservices da SEFAZ 
   emitente na SEFAZ (rejeição 974) — o desenvolvedor precisa estar credenciado (UPD na Receita/PR) e vinculado a cada
   empresa emissora. Com `RESP_TEC_ID_CSRT` + `RESP_TEC_CSRT` (sigiloso) o XML leva `idCSRT` e
   `hashCSRT = Base64(SHA1(CSRT + chave))`, conferido com o exemplo da NT 2018.005.
-- Próximas: eventos (cancelamento, CC-e, inutilização), produção.
+- **Eventos** (`lib/fiscal/nfe/eventos.ts`): cancelamento (110111) e carta de correção (110110) via
+  `NFeRecepcaoEvento4`, e inutilização de numeração via `NFeInutilizacao4`. Validados nos schemas oficiais
+  (`envEventoCancNFe`, `envCCe`, `inutNFe`); guardam `procEventoNFe` / `ProcInutNFe`. Nota simulada gera evento simulado;
+  nota real, evento real. DANFE de nota cancelada sai com a marca "NF-e CANCELADA".
+- Próxima: liberação da produção.
 
 Variável obrigatória: `FISCAL_CHAVE_CRIPTOGRAFIA` (veja `.env.example`) — a mesma no local e na Vercel.
 As funções da Vercel rodam em São Paulo (`vercel.json`), perto da SEFAZ e do Supabase.
