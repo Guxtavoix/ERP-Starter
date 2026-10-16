@@ -2,6 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
 // No Next.js 16 o antigo "middleware" passou a se chamar "proxy".
+
+// Abertas sem login: site público e arquivos para buscadores.
+const ROTAS_PUBLICAS = ["/site", "/robots.txt", "/sitemap.xml"];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -37,6 +41,15 @@ export async function proxy(request: NextRequest) {
 
   const url = request.nextUrl.clone();
   const isLoginPage = url.pathname === "/login";
+
+  // Site público: visitante na raiz vê a página de apresentação (o logado vê o sistema).
+  if (!user && url.pathname === "/") {
+    url.pathname = "/site";
+    return NextResponse.rewrite(url);
+  }
+  if (ROTAS_PUBLICAS.some((r) => url.pathname === r || url.pathname.startsWith(`${r}/`))) {
+    return response;
+  }
 
   if (!user && !isLoginPage) {
     url.pathname = "/login";

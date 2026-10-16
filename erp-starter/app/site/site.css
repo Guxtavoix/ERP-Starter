@@ -1,0 +1,102 @@
+/* Site público. Paleta própria, independente do tema claro/escuro do sistema. */
+.site {
+  --tinta: #0f1e3d;
+  --tinta-suave: #3b4a6b;
+  --papel: #ffffff;
+  --nevoa: #f2f5fa;
+  --linha: #dfe5ef;
+  --carbono: #2450d8;
+  --carbono-escuro: #1a3cad;
+  --marca-texto: #ffe14d;
+  --autorizado: #0e8a5f;
+
+  background: var(--papel);
+  color: var(--tinta);
+  color-scheme: light;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+.site .display {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+
+.site :focus-visible {
+  outline: 3px solid var(--carbono);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Grifo de marca-texto: atrás de valores na nota e no preço */
+.site .grifo {
+  background: linear-gradient(transparent 18%, var(--marca-texto) 18%, var(--marca-texto) 88%, transparent 88%);
+  padding: 0 0.2em;
+  margin: 0 -0.2em;
+}
+
+/* Bancada do topo: linha tracejada do caminho do pedido */
+.site .caminho {
+  background-image: linear-gradient(90deg, var(--tinta-suave) 50%, transparent 50%);
+  background-size: 10px 1.5px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+/* Único movimento da página: o pedido entra no kanban e a nota sai da impressora. */
+@media (prefers-reduced-motion: no-preference) {
+  .site .chega {
+    animation: chega 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 500ms both;
+  }
+  .site .imprime {
+    animation: imprime 1400ms cubic-bezier(0.3, 0.7, 0.2, 1) 1300ms both;
+  }
+  .site .carimbo {
+    animation: carimbo 360ms cubic-bezier(0.3, 1.6, 0.5, 1) 2800ms both;
+  }
+}
+
+@keyframes chega {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes imprime {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-24px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+
+@keyframes carimbo {
+  from {
+    opacity: 0;
+    transform: scale(1.6) rotate(-5deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-5deg);
+  }
+}
+
+/* Perguntas frequentes */
+.site details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.site details > summary::-webkit-details-marker {
+  display: none;
+}
+.site details[open] .sinal {
+  transform: rotate(45deg);
+}
