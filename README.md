@@ -8,6 +8,10 @@
 
 [![Live demo](https://img.shields.io/badge/demo-erp--starter-0070f3?style=for-the-badge&logo=vercel)](https://erp-starter-mocha.vercel.app/)
 
+**Demo login / Acesso de demonstração**
+`testegithub@teste.com.br` · `teste123`
+<sub>Regular user in a fictitious company · Usuário comum numa empresa fictícia</sub>
+
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
